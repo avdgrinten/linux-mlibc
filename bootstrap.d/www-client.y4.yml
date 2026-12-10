@@ -11,7 +11,7 @@ packages:
     tools_required:
       - cross-toolchain
       - virtual: pkgconfig-for-target
-        triple: '@OPTION:arch-triple'
+        triple: '@OPTION:arch-triple@'
     pkgs_required:
       - mlibc
       - bzip2
@@ -24,7 +24,7 @@ packages:
       - xz-utils
       - zlib
       - zstd
-    revision: 1
+    revision: 2
     configure:
       - args:
         - '@THIS_SOURCE_DIR@/configure'
