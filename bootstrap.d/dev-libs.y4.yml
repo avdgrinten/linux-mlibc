@@ -296,7 +296,7 @@ packages:
       - xz-utils
       - zlib
       - zstd
-    revision: 1
+    revision: 2
     configure:
       # boost does not seem to support out-of-tree builds, so we just copy
       # the source tree into the build directory instead
@@ -306,7 +306,7 @@ packages:
       - args: ['./b2', 'stage', 'toolset=gcc', 'threading=multi', 'link=shared', '--user-config=@SOURCE_ROOT@/extrafiles/user-config.jam', '--without-python']
       - args: ['./b2', 'install', 'toolset=gcc', 'threading=multi', 'link=shared', '--user-config=@SOURCE_ROOT@/extrafiles/user-config.jam', '--without-python', '--prefix=@THIS_COLLECT_DIR@/usr']
         environ:
-          DESTDIR: '@THIS_COLLECT_DIR'
+          DESTDIR: '@THIS_COLLECT_DIR@'
 
   - name: double-conversion
     architecture: '@OPTION:arch@'
