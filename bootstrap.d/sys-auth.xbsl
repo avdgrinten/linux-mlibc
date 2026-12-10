@@ -1,0 +1,43 @@
+load("common.xbsl", "ARCH", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "seatd",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A minimal seat management daemon, and a universal seat management library.",
+        "description": "Seat management takes care of mediating access to shared devices (graphics, input), without requiring the applications needing access to be root.",
+        "spdx": "MIT",
+        "website": "https://sr.ht/~kennylevinsen/seatd/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-auth"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://git.sr.ht/~kennylevinsen/seatd/",
+        "tag": "0.9.3",
+        "version": "0.9.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "systemd",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup(
+            [
+                "--buildtype=debugoptimized",
+                "-Dlibseat-logind=systemd",
+            ],
+            environ = {"PKG_CONFIG_SYSROOT_DIR": BUILD_ROOT + "/system-root"},
+        ),
+    ],
+    build = ninja_build() + [
+        step(["install", "-Dm644", THIS_SOURCE_DIR + "/contrib/systemd/seatd.service", THIS_COLLECT_DIR + "/usr/lib/systemd/system/seatd.service"]),
+        step(["systemctl", "--root=" + THIS_COLLECT_DIR, "enable", "seatd.service"]),
+    ],
+)

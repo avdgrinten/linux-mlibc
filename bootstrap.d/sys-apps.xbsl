@@ -1,0 +1,1463 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "autotools_configure", "make_build", "meson_cross_setup", "ninja_build")
+
+source(
+    name = "coreutils",
+    subdir = "ports",
+    url = "https://ftpmirror.gnu.org/gnu/coreutils/coreutils-9.6.tar.xz",
+    format = "tar.xz",
+    checksum = "blake2b:4070d3d272851d3e9c326df9c05ce67797d86852e7f5c26e545f987f444295f2cfca24e8569514d7b5edf8fd50318d07cb20dea4a4ce8c65b34bea0c5a9177be",
+    extract_path = "coreutils-9.6",
+    version = "9.6",
+    tools_required = [
+        "cross-automake-v1.15",
+    ],
+    regenerate = [
+        step(["cp", BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub", THIS_SOURCE_DIR + "/build-aux/"]),
+    ],
+)
+
+source(
+    name = "file",
+    subdir = "ports",
+    git = "https://github.com/file/file.git",
+    tag = "FILE5_46",
+    version = "5.46",
+    tools_required = [
+        "cross-autoconf-v2.69",
+        "cross-automake-v1.15",
+        "cross-libtool",
+    ],
+    regenerate = [
+        step(["autoreconf", "-f", "-i"]),
+    ],
+)
+
+source(
+    name = "hwdata",
+    subdir = "ports",
+    git = "https://github.com/vcrhonek/hwdata.git",
+    tag = "v0.400",
+    version = "0.400",
+)
+
+source(
+    name = "util-linux",
+    subdir = "ports",
+    git = "https://git.kernel.org/pub/scm/utils/util-linux/util-linux.git",
+    tag = "v2.41.3",
+    version = "2.41.3",
+)
+
+tool(
+    name = "cross-file",
+    architecture = ARCH,
+    from_source = "file",
+    revision = 1,
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=" + PREFIX,
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+tool(
+    name = "host-hwdata",
+    labels = ["aarch64", "riscv64"],
+    architecture = "noarch",
+    from_source = "hwdata",
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        step([
+            THIS_BUILD_DIR + "/configure",
+            "--prefix=" + PREFIX + "/usr",
+            "--libdir=" + PREFIX + "/lib",
+            "--datadir=" + PREFIX + "/share",
+        ]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+package(
+    name = "acl",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Access control list utilities, libraries, and headers",
+        "description": "This package contains utilities to administer Access Control Lists, which are used to define fine-grained discretionary access rights for files and directories.",
+        "spdx": "LGPL-2.1-or-later",
+        "website": "https://savannah.nongnu.org/projects/acl",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/acl.git",
+        "tag": "v2.3.2",
+        "version": "2.3.2",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "attr",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--docdir=/usr/share/doc/acl-2.3.2",
+            "--disable-nls",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "attr",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Extended attributes tools",
+        "description": "This package contains utilities to administer the extended attributes of filesystem objects.",
+        "spdx": "LGPL-2.1-or-later",
+        "website": "https://savannah.nongnu.org/projects/attr",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/attr.git",
+        "tag": "v2.5.2",
+        "version": "2.5.2",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--docdir=/usr/share/doc/attr-2.5.2",
+            "--disable-nls",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "bootscripts",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "url": "https://www.linuxfromscratch.org/lfs/downloads/11.2/lfs-bootscripts-20220723.tar.xz",
+        "format": "tar.xz",
+        "extract_path": "lfs-bootscripts-20220723",
+        "version": "20220723",
+        "patch_path_strip": 1,
+    },
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "coreutils",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Standard GNU utilities (chmod, cp, dd, ls, sort, tr, head, wc, who,...)",
+        "description": "This package contains the basic utility programs needed by every operating system.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/coreutils/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    from_source = "coreutils",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "acl",
+        "attr",
+        "libiconv",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--enable-install-program=hostname",
+            "--enable-no-install-program=kill,uptime",
+        ]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM]),
+        step(["make", "DESTDIR=" + THIS_COLLECT_DIR, "install"]),
+    ],
+)
+
+package(
+    name = "dbus",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A message bus system, a simple way for applications to talk to each other",
+        "description": "D-Bus is a message bus system, a simple way for applications to talk to one another. D-Bus supplies both a system daemon (for events such as \"new hardware device added\" or \"printer queue changed\") and a per-user-login-session daemon (for general IPC needs among user applications). Also, the message bus is built on top of a general one-to-one message passing framework, which can be used by any two applications to communicate directly (without going through the message bus daemon).",
+        "spdx": "GPL-2.0-only",
+        "website": "https://www.freedesktop.org/wiki/Software/dbus/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/dbus/dbus.git",
+        "tag": "dbus-1.12.20",
+        "version": "1.12.20",
+        "tools_required": [
+            "cross-toolchain",
+            "cross-autoconf-archive",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-python",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+        "libexpat",
+        "systemd",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+            "--enable-user-session",
+            "--disable-doxygen-docs",
+            "--disable-xml-docs",
+            "--disable-static",
+            "--enable-shared",
+            "--enable-verbose-mode",
+            "--docdir=/usr/share/doc/dbus-1.12.20",
+            "--with-console-auth-dir=/run/console",
+            "--with-system-pid-file=/run/dbus/pid",
+            "--with-system-socket=/run/dbus/system_bus_socket",
+            "--disable-selinux",
+            "--disable-apparmor",
+            "--disable-libaudit",
+            "--disable-kqueue",
+            "--disable-launchd",
+            "--enable-systemd",
+            "--disable-tests",
+        ]),
+    ],
+    # Copy dbus-arch-deps.h into /usr/include/dbus-1.0/dbus?
+    build = make_build(),
+)
+
+package(
+    name = "diffutils",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/diffutils.git",
+        "tag": "v3.11",
+        "version": "3.11",
+        "sources_required": [
+            "gnulib",
+        ],
+        "tools_required": [
+            "cross-autoconf-v2.69",
+            "cross-automake-v1.15",
+        ],
+        "regenerate": [
+            step(["python3", SOURCE_ROOT + "/scripts/checkout-gnulib.py", SOURCE_ROOT + "/ports/gnulib"]),
+            step(["./bootstrap", "--skip-po"]),
+            step(["cp", BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub", THIS_SOURCE_DIR + "/build-aux/"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-nls",
+            "--disable-werror",
+        ]),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/lib/Makefile"),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/src/Makefile"),
+    ],
+    build = [
+        step(["make", "-j", PARALLELISM]),
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "file",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Identify a file's format by scanning binary data for patterns",
+        "description": "This package contains an utility for determining the type of a given file or files.",
+        "spdx": "BSD-2-Clause",
+        "website": "https://www.darwinsys.com/file/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    from_source = "file",
+    tools_required = [
+        "cross-toolchain",
+        "cross-file",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-bzlib",
+            "--disable-xzlib",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "findutils",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "GNU utilities for finding files",
+        "description": "This package contains programs to find files. Programs are provided to search through all the files in a directory tree and to create, maintain, and search a database.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/findutils/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://https.git.savannah.gnu.org/git/findutils.git",
+        "tag": "v4.10.0",
+        "version": "4.10.0",
+        "sources_required": [
+            "gnulib",
+        ],
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["python3", SOURCE_ROOT + "/scripts/checkout-gnulib.py", SOURCE_ROOT + "/ports/gnulib"]),
+            step(["./bootstrap", "--skip-po"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-python",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(
+            [
+                "--without-selinux",
+                "--disable-nls",
+                "--localstatedir=/var/lib/locate",
+            ],
+            environ = {"PYTHON": BUILD_ROOT + "/tools/host-python/bin/python3"},
+        ),
+    ],
+    build = make_build() + [
+        step([SOURCE_ROOT + "/scripts/keep-empty-directories.py", THIS_COLLECT_DIR]),
+    ],
+)
+
+package(
+    name = "gawk",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/gawk.git",
+        "tag": "gawk-4.2.1",
+        "version": "4.2.1",
+        "tools_required": [
+            "cross-autoconf-v2.69",
+            "cross-automake-v1.15",
+        ],
+        "regenerate": [
+            step("sed -i 's/extras//' " + THIS_SOURCE_DIR + "/Makefile.in"),
+            step(["cp", BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub", THIS_SOURCE_DIR + "/"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(["--disable-nls", "--disable-extensions"]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "grep",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "GNU regular expression matcher",
+        "description": "This package contains programs for searching through the contents of files.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/grep/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://https.git.savannah.gnu.org/git/grep.git",
+        "tag": "v3.11",
+        "version": "3.11",
+        "sources_required": [
+            "gnulib",
+        ],
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["python3", SOURCE_ROOT + "/scripts/checkout-gnulib.py", SOURCE_ROOT + "/ports/gnulib"]),
+            step(["./bootstrap", "--skip-po"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "pcre2",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-nls",
+        ]),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/lib/Makefile"),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/src/Makefile"),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "groff",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/groff.git",
+        "tag": "1.22.4",
+        "version": "1.22.4",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./bootstrap"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(
+            [
+                "--with-doc=no",
+            ],
+            environ = {"PAGE": "A4"},
+        ),
+        step("sed -i s/\"_GL_MATH_CXX_REAL_FLOATING_DECL_1 (signbit)\"//g " + THIS_SOURCE_DIR + "/lib/math.in.h"),
+        step("sed -i s/\"_GL_MATH_CXX_REAL_FLOATING_DECL_2 (signbit)\"//g " + THIS_SOURCE_DIR + "/lib/math.in.h"),
+        step("sed -i s/\"#   undef signbit\"//g " + THIS_SOURCE_DIR + "/lib/math.in.h"),
+    ],
+    build = [
+        step(["make", "-j1"], environ = {"xpmtoppm": "/usr/bin/true"}),
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "hwdata",
+    labels = ["aarch64", "riscv64"],
+    architecture = "noarch",
+    metadata = {
+        "summary": "Hardware identification and configuration data",
+        "description": "The hwdata package contains current PCI and vendor id data.",
+        "spdx": "GPL-2.0-or-later",
+        "website": "https://github.com/vcrhonek/hwdata",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    from_source = "hwdata",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        autotools_configure([
+            "--disable-blacklist",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "iana-etc",
+    architecture = "noarch",
+    metadata = {
+        "summary": "Data files for network services and protocols",
+        "description": "This package provides data for network services and protocols.",
+        "spdx": "MIT",
+        "website": "https://www.iana.org/protocols",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["net-misc"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://github.com/Mic92/iana-etc/releases/download/20260306/iana-etc-20260306.tar.gz",
+        "extract_path": "iana-etc-20260306",
+        "format": "tar.gz",
+        "version": "20260306",
+    },
+    revision = 1,
+    build = [
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/etc"]),
+        step(["cp", THIS_SOURCE_DIR + "/services", THIS_COLLECT_DIR + "/etc/"]),
+        step(["cp", THIS_SOURCE_DIR + "/protocols", THIS_COLLECT_DIR + "/etc/"]),
+    ],
+)
+
+package(
+    name = "iproute2",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://git.kernel.org/pub/scm/network/iproute2/iproute2.git",
+        "tag": "v5.18.0",
+        "version": "5.18.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        step(
+            [
+                THIS_SOURCE_DIR + "/configure",
+                "--prefix=/usr",
+                "--libdir=lib",
+                "--include_dir=" + THIS_SOURCE_DIR + "/include",
+            ],
+            environ = {
+                "SBINDIR": "/usr/sbin",
+                "CC": ARCH_TRIPLE + "-gcc",
+                "CXX": ARCH_TRIPLE + "-g++",
+            },
+        ),
+        step(["rm", "-r", "include/netinet"]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM], environ = {"SBINDIR": "/usr/sbin"}),
+        step(
+            ["make", "install"],
+            environ = {
+                "SBINDIR": "/usr/sbin",
+                "DESTDIR": THIS_COLLECT_DIR,
+            },
+        ),
+    ],
+)
+
+package(
+    name = "kmscon",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/dvdhrm/kmscon.git",
+        "tag": "kmscon-8",
+        "version": "8",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "1"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "eudev",
+        "libdrm",
+        "libtsm",
+        "libxkbcommon",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--with-sysroot=" + SYSROOT_DIR,  # Set libtool's lt_sysroot.
+            "--with-video=drm2d",
+            "--with-renderers=",
+            "--with-fonts=unifont",
+            "--disable-multi-seat",
+            "--with-sessions=dummy,terminal",
+        ]),
+    ],
+    build = make_build(quiet = True) + [
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/etc/kmscon"]),
+        step(["cp", SOURCE_ROOT + "/meta-sources/base-files/kmscon.conf", THIS_COLLECT_DIR + "/etc/kmscon/"]),
+    ],
+)
+
+package(
+    name = "kmod",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://git.kernel.org/pub/scm/utils/kernel/kmod/kmod.git",
+        "tag": "v34.2",
+        "version": "34.2",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "openssl",
+        "xz-utils",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "-Dmanpages=false",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "less",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "Excellent text file viewer",
+        "description": "This package contains a text file viewer.",
+        "spdx": "GPL-3-only BSD-2-Clause",
+        "website": "https://www.greenwoodsoftware.com/less/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "http://www.greenwoodsoftware.com/less/less-668.tar.gz",
+        "format": "tar.gz",
+        "checksum": "blake2b:0f6a85a1c66577dd2a28682a6f8399e42fdbe9fc1498b2e89c6bb7c47109e8d3ab934abe5dd998b2c8dfacfb174ad9daeb79b3d4c13df22fa035ea792b2eaf5e",
+        "extract_path": "less-668",
+        "version": "668",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "ncurses",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+        ]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM]),
+        step(["make", "DESTDIR=" + THIS_COLLECT_DIR, "install"]),
+    ],
+)
+
+package(
+    name = "lm-sensors",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Hardware Monitoring user-space utilities",
+        "description": "This package provides userspace support for the hardware monitoring drivers in the Linux kernel. This is useful for monitoring the temperature of the CPU and adjusting the performance of some hardware (such as cooling fans).",
+        "spdx": "GPL-2.0-or-later",
+        "website": "https://github.com/hramrach/lm-sensors",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/hramrach/lm-sensors.git",
+        "tag": "V3-6-2",
+        "version": "3.6.2",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "PREFIX=/usr", "BUILD_STATIC_LIB=0", "MANDIR=/usr/share/man", "-j" + PARALLELISM]),
+        step(["make", "DESTDIR=" + THIS_COLLECT_DIR, "PREFIX=/usr", "BUILD_STATIC_LIB=0", "MANDIR=/usr/share/man", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "man-db",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/man-db.git",
+        "tag": "2.9.4",
+        "version": "2.9.4",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./bootstrap"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "gdbm",
+        "groff",
+        "less",
+        "libpipeline",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-nls",
+            "--docdir=/usr/share/doc/man-db-2.9.4",
+            "--sysconfdir=/etc",
+            "--disable-setuid",
+            "--with-systemdtmpfilesdir=",
+            "--with-systemdsystemunitdir=",
+            "--disable-manual",
+            "--with-pager=/usr/bin/less",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "neofetch",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/64/neofetch.git",
+        "branch": "master",
+        "commit": "d27a0bd748310d8ace673a614f745303b444e00e",
+        "version": "7.2.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "sed",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "Super-useful stream editor",
+        "description": "This package contains a stream editor.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/sed/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://https.git.savannah.gnu.org/git/sed.git",
+        "tag": "v4.9",
+        "version": "4.9",
+        "sources_required": [
+            "gnulib",
+        ],
+        "tools_required": [
+            "cross-autoconf-v2.69",
+            "cross-automake-v1.15",
+            "cross-libtool",
+        ],
+        "regenerate": [
+            step(["python3", SOURCE_ROOT + "/scripts/checkout-gnulib.py", SOURCE_ROOT + "/ports/gnulib"]),
+            step(["./bootstrap", "--skip-po"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-nls",
+            "--disable-gcc-warnings",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "shadow",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Utilities to deal with user accounts",
+        "description": "The package contains programs for handling passwords in a secure way.",
+        "spdx": "BSD-2-Clause BSD-3-Clause BSD-4-Clause 0BSD Unlicense GPL-2.0-or-later",
+        "website": "https://github.com/shadow-maint/shadow",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/shadow-maint/shadow.git",
+        "tag": "4.19.0",
+        "version": "4.19.0",
+        "tools_required": [
+            "cross-toolchain",
+            "cross-gettext",
+        ],
+        "regenerate": [
+            step(["autoreconf", "-v", "-f", "--install"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "acl",
+        "attr",
+        "libiconv",
+        "libintl",
+        "libxcrypt",
+        "pam",
+        "systemd",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--exec-prefix=/usr",
+            "--sysconfdir=/etc",
+            "--disable-static",
+            "--enable-shared",
+            "--disable-nls",
+            "--without-audit",
+            "--without-btrfs",
+            "--without-selinux",
+            "--without-skey",
+            "--without-tcb",
+            "--without-libcrack",
+            "--without-nscd",
+            "--without-sssd",
+            "--without-libbsd",
+            "--with-bcrypt",
+            "--with-yescrypt",
+            "--disable-man",
+            "--disable-shadowgrp",
+        ]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM]),
+        # We don't set pamdir as we install our own pam config files
+        step(["make", "pamddir=", "exec_prefix=/usr", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/etc/pam.d"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/login", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/chage", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/chfn", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/chgpasswd", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/chpasswd", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/chsh", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/groupadd", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/groupdel", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/groupmems", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/groupmod", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/newusers", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/passwd", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/su", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/useradd", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/userdel", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/usermod", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+    ],
+)
+
+package(
+    name = "sysvinit",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/slicer69/sysvinit.git",
+        "tag": "3.04",
+        "version": "3.04",
+        "patch_path_strip": 1,
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        # autotools_configure([
+        #     "--sysconfdir=/etc",
+        # ]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM, "CFLAGS=-O2 -ggdb"], environ = {"CC": ARCH_TRIPLE + "-gcc"}),
+        step(["make", "ROOT=" + THIS_COLLECT_DIR, "install"]),
+        step(["cp", "-v", THIS_SOURCE_DIR + "/../../meta-sources/base-files/inittab", THIS_COLLECT_DIR + "/etc/inittab"]),
+        step(["cp", "-v", THIS_SOURCE_DIR + "/../../meta-sources/base-files/fstab", THIS_COLLECT_DIR + "/etc/fstab"]),
+    ],
+)
+
+package(
+    name = "systemd",
+    architecture = ARCH,
+    metadata = {
+        "summary": "System and service manager for Linux and Managarm",
+        "description": "systemd is a suite of basic building blocks for a Linux system. It provides a system and service manager that runs as PID 1 and starts the rest of the system.",
+        "spdx": "GPL-2.0-only",
+        "website": "https://systemd.io",
+        "maintainer": "no92 <leo@managarm.org> && Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/systemd/systemd.git",
+        "tag": "v259",
+        "version": "259",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "acl",
+        "libatomic",
+        "libblkid",
+        "libcap",
+        "libintl",
+        "libmount",
+        "libxcrypt",
+        "openssl",
+        "util-linux-libs",
+        "mlibc",
+        "pam",
+    ],
+    revision = 4,
+    configure = [
+        step([
+            "meson",
+            "setup",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--cross-file",
+            SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+            "--prefix=/usr",
+            "--buildtype=release",
+            "-Dlibc=mlibc",
+            "-Dmode=release",
+            "-Dadm-group=false",
+            "-Danalyze=false",
+            "-Dapparmor=disabled",
+            "-Daudit=disabled",
+            "-Dbacklight=false",
+            "-Dbootloader=disabled",
+            "-Dbinfmt=false",
+            "-Dbpf-framework=disabled",
+            "-Dbzip2=disabled",
+            "-Dcoredump=false",
+            "-Ddbus=disabled",
+            "-Defi=false",
+            "-Delfutils=disabled",
+            "-Denvironment-d=false",
+            "-Dfdisk=disabled",
+            "-Dgcrypt=disabled",
+            "-Dglib=disabled",
+            "-Dgshadow=false",
+            "-Dgnutls=disabled",
+            "-Dhibernate=false",
+            "-Dhostnamed=false",
+            "-Didn=false",
+            "-Dima=false",
+            "-Dinitrd=false",
+            "-Dfirstboot=false",
+            "-Dldconfig=false",
+            "-Dlibcryptsetup=disabled",
+            "-Dlibcurl=disabled",
+            "-Dlibfido2=disabled",
+            "-Dlibidn=disabled",
+            "-Dlibidn2=disabled",
+            "-Dlibiptc=disabled",
+            "-Dlocaled=true",
+            "-Dlogind=true",
+            "-Dlz4=disabled",
+            "-Dmachined=false",
+            "-Dmicrohttpd=disabled",
+            "-Dnetworkd=true",
+            "-Dnss-myhostname=false",
+            "-Dnss-resolve=disabled",
+            "-Dnss-systemd=false",
+            "-Doomd=false",
+            "-Dopenssl=disabled",
+            "-Dp11kit=disabled",
+            "-Dpam=enabled",
+            "-Dpcre2=disabled",
+            "-Dpolkit=disabled",
+            "-Dportabled=false",
+            "-Dpstore=false",
+            "-Dpwquality=disabled",
+            "-Drandomseed=false",
+            "-Dresolve=false",
+            "-Drfkill=false",
+            "-Dseccomp=disabled",
+            "-Dsmack=false",
+            "-Dsysext=false",
+            "-Dtimedated=false",
+            "-Dtimesyncd=false",
+            "-Dtpm=false",
+            "-Dqrencode=disabled",
+            "-Dquotacheck=false",
+            "-Duserdb=false",
+            "-Dutmp=true",
+            "-Dvconsole=false",
+            "-Dwheel-group=false",
+            "-Dxdg-autostart=true",
+            "-Dxkbcommon=disabled",
+            "-Dxz=disabled",
+            "-Dzlib=disabled",
+            "-Dzstd=disabled",
+            "-Dtests=true",
+            "-Dinstall-tests=true",
+            "-Dsysusers=false",
+            "-Drpmmacrosdir=no",
+            "-Dhomed=disabled",
+            "-Dpamconfdir=no",
+            "-Ddev-kvm-mode=0660",
+            "-Dnobody-group=nogroup",
+            "-Dsysupdate=disabled",
+            "-Dukify=disabled",
+            "-Ddocdir=/usr/share/doc/systemd-259",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build() + [
+        # Install PAM files
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/etc/pam.d"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/systemd-user", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        # Touch up empty directories
+        step([
+            "touch",
+            THIS_COLLECT_DIR + "/usr/lib/systemd/user-generators/.keep",
+            THIS_COLLECT_DIR + "/usr/lib/systemd/system-shutdown/.keep",
+            THIS_COLLECT_DIR + "/usr/lib/systemd/system-sleep/.keep",
+            THIS_COLLECT_DIR + "/etc/credstore.encrypted/.keep",
+            THIS_COLLECT_DIR + "/etc/kernel/install.d/.keep",
+            THIS_COLLECT_DIR + "/etc/systemd/network/.keep",
+            THIS_COLLECT_DIR + "/etc/systemd/system/.keep",
+            THIS_COLLECT_DIR + "/usr/lib/credstore/.keep",
+            THIS_COLLECT_DIR + "/etc/udev/rules.d/.keep",
+            THIS_COLLECT_DIR + "/etc/systemd/user/.keep",
+            THIS_COLLECT_DIR + "/var/log/journal/.keep",
+            THIS_COLLECT_DIR + "/var/lib/systemd/.keep",
+            THIS_COLLECT_DIR + "/etc/tmpfiles.d/.keep",
+            THIS_COLLECT_DIR + "/etc/credstore/.keep",
+            THIS_COLLECT_DIR + "/etc/sysctl.d/.keep",
+            THIS_COLLECT_DIR + "/etc/kernel/.keep",
+        ]),
+        step(["ln", "-sr", THIS_COLLECT_DIR + "/usr/lib", THIS_COLLECT_DIR + "/lib"]),
+        step(["systemd-hwdb", "--usr", "-r", THIS_COLLECT_DIR, "update"]),
+        step(["systemd-machine-id-setup", "--root=" + SYSROOT_DIR]),
+        step(["rm", THIS_COLLECT_DIR + "/lib"]),
+        # This setup is temporary, NetworkManager will replace this
+        # Enable networkd
+        step(["systemctl", "--root=" + THIS_COLLECT_DIR, "enable", "systemd-networkd.service"]),
+        # Copy QEMU network setup config
+        step(["cp", SOURCE_ROOT + "/extrafiles/10-eth-static.network", THIS_COLLECT_DIR + "/etc/systemd/network/"]),
+    ],
+)
+
+package(
+    name = "util-linux-libs",
+    architecture = ARCH,
+    from_source = "util-linux",
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "file",
+        "libiconv",
+        "ncurses",
+        "readline",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "--default-library=shared",
+            "-Dfs-search-path-extra=/usr/sbin:/bin:/usr/bin",
+            "-Dbuild-python=disabled",
+            "-Dbuild-bits=disabled",
+            "-Dbuild-ldattach=disabled",
+            "-Dbuild-lscpu=disabled",
+            "-Dbuild-unshare=disabled",
+            "-Dbuild-nsenter=disabled",
+            "-Dbuild-ipcrm=disabled",
+            "-Dbuild-ipcs=disabled",
+            "-Dbuild-lsfd=disabled",
+            "-Dbuild-fdisks=disabled",
+            "-Dbuild-mount=disabled",
+            "-Dbuild-swapon=disabled",
+            "-Dbuild-swapoff=disabled",
+            "-Dbuild-liblastlog2=disabled",
+            "-Dbuild-chcpu=disabled",
+            "-Dbuild-losetup=disabled",
+            "-Dbuild-zramctl=disabled",
+            "-Dbuild-lsns=disabled",
+            "-Dbuild-mkfs=disabled",
+            "-Dbuild-fsck=disabled",
+            "-Dbuild-partx=disabled",
+            "-Dbuild-script=disabled",
+            "-Dbuild-scriptutils=disabled",
+            "-Dbuild-col=disabled",
+            "-Dbuild-colcrt=disabled",
+            "-Dbuild-colrm=disabled",
+            "-Dbuild-rev=disabled",
+            "-Dbuild-uuidd=disabled",
+            "-Dbuild-choom=disabled",
+            "-Dbuild-isosize=disabled",
+            "-Dbuild-waitpid=disabled",
+            "-Dbuild-wipefs=disabled",
+            "-Dbuild-mountpoint=disabled",
+            "-Dbuild-fallocate=disabled",
+            "-Dbuild-setpriv=disabled",
+            "-Dbuild-hardlink=disabled",
+            "-Dbuild-eject=disabled",
+            "-Dbuild-agetty=disabled",
+            "-Dbuild-cramfs=disabled",
+            "-Dbuild-bfs=disabled",
+            "-Dbuild-minix=disabled",
+            "-Dbuild-fdformat=disabled",
+            "-Dbuild-blockdev=disabled",
+            "-Dbuild-hwclock=disabled",
+            "-Dbuild-lslogins=disabled",
+            "-Dbuild-wdctl=disabled",
+            "-Dbuild-cal=disabled",
+            "-Dbuild-logger=disabled",
+            "-Dbuild-look=disabled",
+            "-Dbuild-mcookie=disabled",
+            "-Dbuild-namei=disabled",
+            "-Dbuild-whereis=disabled",
+            "-Dbuild-lsblk=disabled",
+            "-Dbuild-lslocks=disabled",
+            "-Dbuild-findmnt=disabled",
+            "-Dbuild-switch_root=disabled",
+            "-Dbuild-pivot_root=disabled",
+            "-Dbuild-flock=disabled",
+            "-Dbuild-lsmem=disabled",
+            "-Dbuild-lsirq=disabled",
+            "-Dbuild-irqtop=disabled",
+            "-Dbuild-chmem=disabled",
+            "-Dbuild-ipcmk=disabled",
+            "-Dbuild-ipcrm=disabled",
+            "-Dbuild-ipcs=disabled",
+            "-Dbuild-rfkill=disabled",
+            "-Dbuild-tunelp=disabled",
+            "-Dbuild-fstrim=disabled",
+            "-Dbuild-dmesg=disabled",
+            "-Dbuild-ctrlaltdel=disabled",
+            "-Dbuild-exch=disabled",
+            "-Dbuild-fsfreeze=disabled",
+            "-Dbuild-blkdiscard=disabled",
+            "-Dbuild-blkzone=disabled",
+            "-Dbuild-blkpr=disabled",
+            "-Dbuild-rtcwake=disabled",
+            "-Dbuild-setarch=disabled",
+            "-Dbuild-kill=disabled",
+            "-Dbuild-last=disabled",
+            "-Dbuild-utmpdump=disabled",
+            "-Dbuild-line=disabled",
+            "-Dbuild-mesg=disabled",
+            "-Dbuild-line=disabled",
+            "-Dbuild-mesg=disabled",
+            "-Dbuild-raw=disabled",
+            "-Dbuild-rename=disabled",
+            "-Dbuild-vipw=disabled",
+            "-Dbuild-newgrp=disabled",
+            "-Dbuild-chfn-chsh=disabled",
+            "-Dbuild-login=disabled",
+            "-Dbuild-nologin=disabled",
+            "-Dbuild-sulogin=disabled",
+            "-Dbuild-su=disabled",
+            "-Dbuild-runuser=disabled",
+            "-Dbuild-ul=disabled",
+            "-Dbuild-more=disabled",
+            "-Dbuild-pg=disabled",
+            "-Dbuild-pipesz=disabled",
+            "-Dbuild-fadvise=disabled",
+            "-Dbuild-enosys=disabled",
+            "-Dbuild-lsclocks=disabled",
+            "-Dbuild-getopt=disabled",
+            "-Dbuild-setterm=disabled",
+            "-Dbuild-schedutils=disabled",
+            "-Dbuild-wall=disabled",
+            "-Dbuild-write=disabled",
+            "-Dbuild-bash-completion=disabled",
+            "-Dbuild-pylibmount=disabled",
+            "-Dbuild-hexdump=disabled",
+            "-Dbuild-findfs=disabled",
+            "-Dprogram-tests=false",
+            "-Dnls=disabled",
+        ]),
+    ],
+    build = ninja_build() + [
+        step(["rm", "-rf", THIS_COLLECT_DIR + "/usr/bin"]),
+        step(["rm", "-rf", THIS_COLLECT_DIR + "/usr/sbin"]),
+    ],
+    subpackages = [
+        # We need to add /usr/lib and /usr/lib64, because riscv doesn't use lib64 but aarch64 and amd64 do.
+        subpackage(name = "libblkid", include = ["/usr/lib*/libblkid*", "/usr/include/blkid/*", "/usr/lib*/pkgconfig/blkid*", "/usr/share/man/man3/libblkid.3"]),
+        subpackage(name = "libmount", include = ["/usr/lib*/libmount*", "/usr/include/libmount/*", "/usr/lib*/pkgconfig/mount*"]),
+        subpackage(name = "libsmartcols", include = ["/usr/lib*/libsmartcols*", "/usr/include/libsmartcols/*", "/usr/lib*/pkgconfig/smartcols*", "/usr/share/man/man5/terminal-colors.d.5"]),
+        subpackage(name = "libuuid", include = ["/usr/lib*/libuuid*", "/usr/include/uuid/*", "/usr/lib*/pkgconfig/uuid*", "/usr/share/man/man3/uuid*"]),
+        subpackage(name = "libfdisk", include = ["/usr/lib*/libfdisk*", "/usr/include/libfdisk/*", "/usr/lib*/pkgconfig/fdisk*"]),
+    ],
+)
+
+package(
+    name = "util-linux",
+    architecture = ARCH,
+    from_source = "util-linux",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "systemd",
+        "util-linux-libs",
+        "readline",
+        "ncurses",
+        "zlib",
+        "libiconv",
+        "file",
+        "libxcrypt",
+        "pcre2",
+    ],
+    revision = 2,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "--default-library=shared",
+            "-Dfs-search-path-extra=/usr/sbin:/bin:/usr/bin",
+            "-Dbuild-python=disabled",
+            "-Dbuild-bits=disabled",
+            "-Dbuild-ldattach=disabled",
+            "-Dbuild-unshare=disabled",
+            "-Dbuild-nsenter=disabled",
+            "-Dbuild-ipcrm=disabled",
+            "-Dbuild-ipcs=disabled",
+            "-Dbuild-lsfd=disabled",
+            "-Dbuild-lsns=disabled",
+            "-Dbuild-lscpu=disabled",
+            "-Dbuild-agetty=enabled",
+            "-Dbuild-pivot_root=disabled",
+            "-Dbuild-chfn-chsh=disabled",
+            "-Dbuild-login=disabled",
+            "-Dbuild-nologin=disabled",
+            "-Dbuild-sulogin=disabled",
+            "-Dbuild-su=disabled",
+            "-Dbuild-newgrp=disabled",
+            "-Dbuild-schedutils=disabled",
+            "-Dprogram-tests=false",
+            "-Dnls=disabled",
+            "-Dbtrfs=disabled",
+        ]),
+    ],
+    build = ninja_build() + [
+        # Remove items installed by util-linux-libs
+        step(["rm", "-r", THIS_COLLECT_DIR + "/usr/include"]),
+        step(["rm", "-r", THIS_COLLECT_DIR + "/usr/lib"]),
+    ],
+)
+
+package(
+    name = "which",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "url": "https://ftpmirror.gnu.org/gnu/which/which-2.21.tar.gz",
+        "format": "tar.gz",
+        "extract_path": "which-2.21",
+        "version": "2.21",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "xbps",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "The X Binary Package System (XBPS)",
+        "description": "This package provides the XBPS package manager.",
+        "spdx": "MIT",
+        "website": "https://voidlinux.org/xbps/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["sys-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/void-linux/xbps.git",
+        "tag": "0.59.2",
+        "version": "0.59.2.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libarchive",
+        "openssl",
+        "zlib",
+        "lz4",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        autotools_configure(),
+    ],
+    build = make_build() + [
+        step(["cp", SOURCE_ROOT + "/extrafiles/xbps.conf", THIS_COLLECT_DIR + "/usr/share/xbps.d/"]),
+        step(["mkdir", "-pv", THIS_COLLECT_DIR + "/usr/lib/systemd/system/sysinit.target.wants/"]),
+        step(["cp", "-v", THIS_SOURCE_DIR + "/xbps.service", THIS_COLLECT_DIR + "/usr/lib/systemd/system/"]),
+        step(["ln", "-svn", "../xbps.service", THIS_COLLECT_DIR + "/usr/lib/systemd/system/sysinit.target.wants/"]),
+    ],
+)

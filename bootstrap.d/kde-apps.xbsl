@@ -1,0 +1,117 @@
+load("common.xbsl", "ARCH")
+load("build.xbsl", "ECM_FLAGS_TARGET", "cmake_cross", "ninja_build")
+
+package(
+    name = "kcalc",
+    architecture = ARCH,
+    metadata = {
+        "summary": "KDE calculator",
+        "description": "This package provides a calculator offering everything a scientific calculator does, and more.",
+        "spdx": "GPL-2.0-only",
+        "website": "https://apps.kde.org/kcalc/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["kde-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/KDE/kcalc.git",
+        "tag": "v25.12.3",
+        "version": "25.12.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-pkg-config",
+        "cross-qt6",
+        "host-ecm",
+        "host-kconfig",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "gmp",
+        "kconfig",
+        "kconfigwidgets",
+        "kcoreaddons",
+        "kcrash",
+        "kguiaddons",
+        "ki18n",
+        "knotifications",
+        "kwidgetsaddons",
+        "kxmlgui",
+        "mpfr",
+        "qtbase6",
+        "qt5compat",
+    ],
+    revision = 1,
+    configure = [
+        cmake_cross([
+            "-DECM_DIR=" + BUILD_ROOT + "/tools/host-ecm",
+            "-DCMAKE_BUILD_TYPE=Debug",
+        ] + ECM_FLAGS_TARGET + [
+            "-DKF6_HOST_TOOLING=" + BUILD_ROOT + "/tools/host-kconfig/lib/x86_64-linux-gnu/cmake/",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "konsole",
+    architecture = ARCH,
+    metadata = {
+        "summary": "KDE's terminal emulator",
+        "description": "This package provides a terminal, used by KDE, based on Qt.",
+        "spdx": "GPL-2.0-only",
+        "website": "https://apps.kde.org/konsole/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["kde-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/KDE/konsole.git",
+        "tag": "v25.12.3",
+        "version": "25.12.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-pkg-config",
+        "cross-qt6",
+        "host-ecm",
+        "host-kconfig",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "kbookmarks",
+        "kconfig",
+        "kconfigwidgets",
+        "kcoreaddons",
+        "kcrash",
+        "kguiaddons",
+        "ki18n",
+        "kiconthemes",
+        "kio",
+        "knewstuff",
+        "knotifications",
+        "knotifyconfig",
+        "kparts",
+        "kpty",
+        "kservice",
+        "ktextwidgets",
+        "kwidgetsaddons",
+        "kwindowsystem",
+        "kxmlgui",
+        "qt5compat",
+        "qtbase6",
+        "qtmultimedia6",
+    ],
+    revision = 1,
+    configure = [
+        cmake_cross([
+            "-DECM_DIR=" + BUILD_ROOT + "/tools/host-ecm",
+            "-DCMAKE_BUILD_TYPE=Debug",
+        ] + ECM_FLAGS_TARGET + [
+            "-DKF6_HOST_TOOLING=" + BUILD_ROOT + "/tools/host-kconfig/lib/x86_64-linux-gnu/cmake/",
+        ]),
+    ],
+    build = ninja_build(),
+)

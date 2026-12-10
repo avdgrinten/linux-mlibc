@@ -1,0 +1,114 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "PKGCONFIG_FOR_HOST", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "libwpe",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/WebPlatformForEmbedded/libwpe.git",
+        "tag": "1.12.0",
+        "version": "1.12.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libxkbcommon",
+        "mesa",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            # "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dbuild-docs=false",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "wpebackend-fdo",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/Igalia/WPEBackend-fdo.git",
+        "tag": "1.12.0",
+        "version": "1.12.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+        "libepoxy",
+        "libwpe",
+        "wayland-protocols",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            # "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dbuild_docs=false",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "wlroots",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/wlroots/wlroots/",
+        "branch": "master",
+        "version": "0.15.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "wayland-scanner",
+        PKGCONFIG_FOR_TARGET,
+        PKGCONFIG_FOR_HOST,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "eudev",
+        "libdrm",
+        "libinput",
+        "libxcb",
+        "libxkbcommon",
+        "pixman",
+        "wayland",
+        "wayland-protocols",
+        "xcb-util-image",
+        "xcb-util-wm",
+        "xorg-server",
+    ],
+    configure = [
+        step("sed -i s#{XBSTRAP_SYSTEM_ROOT}#" + SYSROOT_DIR + "# " + THIS_SOURCE_DIR + "/xwayland/meson.build"),
+        step([
+            "meson",
+            "setup",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--cross-file",
+            SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+            "--prefix=/usr",
+            "--buildtype=debugoptimized",
+            "-Dexamples=false",
+            "-Dxwayland=enabled",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)

@@ -1,0 +1,43 @@
+load("common.xbsl", "ARCH", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "at-spi2-core",
+    architecture = ARCH,
+    metadata = {
+        "summary": "D-Bus accessibility specifications and registration daemon",
+        "description": "This package contains a comprehensive accessibility framework for the Assistive Technologies available on the GNOME platform. This includes a set of interfaces which are implemented by other toolkits and applications.",
+        "spdx": "LGPL-2.1-or-later",
+        "website": "https://gitlab.gnome.org/GNOME/at-spi2-core.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-accessibility"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.gnome.org/GNOME/at-spi2-core.git",
+        "tag": "2.60.0",
+        "version": "2.60.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "dbus",
+        "glib",
+        "libx11",
+        "libxi",
+        "libxml",
+        "libxtst",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--sysconfdir=/etc",
+            "-Dgtk2_atk_adaptor=false",
+            "-Dintrospection=disabled",
+        ]),
+    ],
+    build = ninja_build(),
+)

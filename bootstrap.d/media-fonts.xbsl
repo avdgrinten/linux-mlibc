@@ -1,0 +1,107 @@
+load("common.xbsl", "ARCH")
+load("build.xbsl", "autotools_configure", "make_build")
+
+source(
+    name = "xorg-font-util",
+    subdir = "ports",
+    git = "https://gitlab.freedesktop.org/xorg/font/util.git",
+    tag = "font-util-1.4.1",
+    version = "1.4.1",
+    tools_required = [
+        "cross-toolchain",
+        "host-xorg-macros",
+    ],
+    regenerate = [
+        step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+    ],
+)
+
+tool(
+    name = "host-xorg-font-util",
+    architecture = ARCH,
+    exports_aclocal = True,
+    from_source = "xorg-font-util",
+    revision = 1,
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=" + PREFIX,
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+package(
+    name = "dejavu",
+    architecture = "noarch",
+    metadata = {
+        "summary": "Dejavu fonts",
+        "description": "This package provides the Dejavu fonts, commonly found on Linux systems.",
+        "spdx": "no-spdx: BitstreamVera license",
+        "website": "https://dejavu-fonts.github.io/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-fonts"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://sourceforge.net/projects/dejavu/files/dejavu/2.37/dejavu-fonts-ttf-2.37.tar.bz2",
+        "format": "tar.bz2",
+        "checksum": "blake2b:d8614907887f20967fc7c75cb33b636a0eb5c682a076ccc7aef09f4ac243507afc005ef90d0b2aeee6a4a6a1ff3d5ce4fac0d1722a382525b3883ef53cdec26a",
+        "extract_path": "dejavu-fonts-ttf-2.37",
+        "version": "2.37",
+    },
+    pkgs_required = [
+        "mlibc",
+        "freetype",
+        "fontconfig",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/ttf", THIS_SOURCE_DIR + "/dejavu"]),
+        step(["cp", "-r", THIS_SOURCE_DIR + "/", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/usr/share/fonts/truetype/"]),
+        step(["cp", "-r", THIS_BUILD_DIR + "/dejavu/dejavu", THIS_COLLECT_DIR + "/usr/share/fonts/truetype/"]),
+    ],
+    scripts = scripts(
+        post_install = [
+            script_step("echo \"Running fc-cache; this may take a few seconds...\""),
+            script_step(["fc-cache"]),
+        ],
+    ),
+)
+
+package(
+    name = "xorg-font-util",
+    architecture = ARCH,
+    metadata = {
+        "summary": "X.Org font utilities",
+        "description": "This package provides various X.Org font utilities.",
+        "spdx": "MIT",
+        "website": "https://gitlab.freedesktop.org/xorg/font/util",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-fonts"],
+    },
+    from_source = "xorg-font-util",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+            "--disable-static",
+        ]),
+    ],
+    build = make_build(),
+)

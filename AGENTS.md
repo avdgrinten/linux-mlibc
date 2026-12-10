@@ -6,10 +6,12 @@ This repository contains no OS code of its own; it consists of build recipes, pa
 - `bootstrap.yml`: the toplevel xbstrap file. It declares the core sources (Linux kernel, mlibc),
   the `kernel`, `kernel-headers`, `mlibc` and `mlibc-headers` packages, options, container and repository settings.
   It imports everything in `bootstrap.d/`.
-- `bootstrap.d/*.y4.yml`: recipes for sources, tools and packages, grouped by Gentoo-style category
-  (e.g. `sys-apps`, `dev-libs`, `kde-frameworks`). `meta-pkgs.y4.yml` holds metapackages such as `base`,
-  `tasks.y4.yml` holds xbstrap tasks (image creation, QEMU, chroot).
-  The files are preprocessed by y4; custom y4 rules are in `y4.d/managarm.yaml`.
+- `bootstrap.d/*.xbsl`: recipes for sources, tools and packages, grouped by Gentoo-style category
+  (e.g. `sys-apps`, `dev-libs`, `kde-frameworks`). `meta-pkgs.xbsl` holds metapackages such as `base`,
+  `tasks.xbsl` holds xbstrap tasks (image creation, QEMU, chroot).
+  The files are written in xbsl, a Starlark dialect that xbstrap evaluates into its recipe format
+  (see `REFERENCE.md` in the xbsl repository). Shared helpers (`ARCH`, `ARCH_TRIPLE`, `sh()`,
+  `cmake_cross()`, `make_build()`, ...) are in `xbsl.d/`.
 - `patches/<source>/`: patches that xbstrap applies (as git commits) on top of upstream sources.
 - `meta-sources/base-files/`: contents of the `base-files` package (`/etc` files, shell profile, etc.).
 - `extrafiles/`: other files that recipes copy into packages (PAM config, `shadow`, `sddm.conf`, ...).
@@ -30,10 +32,19 @@ Do not search through them unless changes to a specific port are evidently neede
 ## Recipes
 
 - When changing how a tool or package is built (flags, dependencies, patches),
-  bump its `revision:` so that xbbs and existing build directories rebuild it.
+  bump its `revision` so that xbbs and existing build directories rebuild it.
 - Prefer upstream release tarballs (with a `blake2b` checksum) or git tags over branches.
-  Every source needs a `version:`.
-- New `.y4.yml` files in `bootstrap.d/` must be added to the `imports:` list in `bootstrap.yml`.
+  Every source needs a `version`.
+- New `.xbsl` files in `bootstrap.d/` must be added to the `imports:` list in `bootstrap.yml`.
+- xbstrap's `@...@` substitutions are written as terms (`THIS_SOURCE_DIR`, `ARCH_TRIPLE`, `option_subst()`, ...),
+  never as `@` inside strings. Follow the style of the existing recipes:
+  one `source()`/`tool()`/`package()` call per entry, references as name strings, steps as `step([...])`.
+- Check a recipe without xbstrap (pass every option declared in `bootstrap.yml`):
+
+  ```
+  xbsl --check -p xbsl.d --opt arch x86_64 --opt arch-triple x86_64-linux-mlibc \
+      --opt mount-using guestfs --opt image-size 4G --opt rust-arch x86_64 bootstrap.d/<file>.xbsl
+  ```
 - To change a patch, commit inside `ports/<source>/` (or `mlibc/`) on top of the already-applied patches
   and regenerate `patches/<source>/` with `git format-patch` against the upstream tag/commit of the recipe.
   Keep the existing numbering and naming scheme.

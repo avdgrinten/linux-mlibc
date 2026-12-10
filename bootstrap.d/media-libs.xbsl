@@ -1,0 +1,1289 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "PKGCONFIG_FOR_HOST", "PKGCONFIG_FOR_TARGET", "sh")
+load("build.xbsl", "autotools_configure", "make_build", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "alsa-lib",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Advanced Linux Sound Architecture Library",
+        "description": "This package contains the ALSA library used by programs (including ALSA Utilities) requiring access to the ALSA sound interface.",
+        "spdx": "LGPL-2.1-only",
+        "website": "https://alsa-project.org/wiki/Main_Page",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/alsa-project/alsa-lib.git",
+        "tag": "v1.2.15.3",
+        "version": "1.2.15.3",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["autoreconf", "-fvi"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "fontconfig",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/fontconfig/fontconfig",
+        "tag": "2.17.1",
+        "version": "2.17.1",
+        "tools_required": [
+            "cross-autoconf-v2.71",
+            "cross-automake-v1.16",
+            "cross-libtool",
+            "cross-pkg-config",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+            # Make sure we regenerate this file
+            step(["rm", "-f", "src/fcobjshash.h"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "freetype",
+        "libiconv",
+        "libxml",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+            "--disable-docs",
+            "--with-sysroot=" + SYSROOT_DIR,  # Set libtool's lt_sysroot.
+            "--enable-libxml2",
+            "--docdir=/usr/share/doc/fontconfig-2.17.1",
+        ]),
+    ],
+    build = make_build() + [
+        step([SOURCE_ROOT + "/scripts/keep-empty-directories.py", THIS_COLLECT_DIR]),
+    ],
+)
+
+package(
+    name = "freeglut",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A free OpenGL utility toolkit, the open-sourced alternative to the GLUT library",
+        "description": "Freeglut is intended to be a 100% compatible, completely opensourced clone of the GLUT library. GLUT is a window system independent toolkit for writing OpenGL programs, implementing a simple windowing API, which makes learning about and exploring OpenGL programming very easy.",
+        "spdx": "MIT",
+        "website": "https://freeglut.sourceforge.net/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/FreeGLUTProject/freeglut.git",
+        "tag": "v3.8.0",
+        "version": "3.8.0",
+    },
+    tools_required = [
+        "cross-cmake",
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glu",
+        "libxi",
+        "mesa",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DBUILD_SHARED_LIBS=ON",
+            "-DFREEGLUT_BUILD_DEMOS=OFF",
+            "-DFREEGLUT_BUILD_STATIC_LIBS=OFF",
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",  # CMake 4.0.0 removed compat with CMake < 3.5
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "freetype",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "High-quality and portable font engine",
+        "description": "This package contains a library which allows applications to properly render TrueType fonts.",
+        "spdx": "GPL-2.0-or-later",
+        "website": "https://www.freetype.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/freetype/freetype.git",
+        "tag": "VER-2-14-2",
+        "version": "2.14.2",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], isolate_network = False, environ = {"NOCONFIGURE": "1"}),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/builds/unix/",
+            ]),
+            # Enable GX/AAT and OpenType table validation
+            step(sh(
+                """
+                sed -ri "s:.*(AUX_MODULES.*valid):\\1:" {source_dir}/modules.cfg
+                """,
+                source_dir = THIS_SOURCE_DIR,
+            )),
+            # Enable subpixel rendering
+            step(sh(
+                """
+                sed -r "s:.*(#.*SUBPIXEL_RENDERING) .*:\\1:" -i {source_dir}/include/freetype/config/ftoption.h
+                """,
+                source_dir = THIS_SOURCE_DIR,
+            )),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "bzip2",
+        "libpng",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--with-harfbuzz=no",
+            "--enable-freetype-config",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "glew",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "url": "https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.tgz",
+        "format": "tar.gz",
+        "checksum": "blake2b:f403f3ebd5a78d21cf5744e8e6714a0558c7cda57930751afeced966a54bc9634c070eee4d791f5948bfc60b5c03ca5f488559c6372c0953c0ffe1711a3913f3",
+        "extract_path": "glew-2.2.0",
+        "version": "2.2.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glu",
+        "mesa",
+    ],
+    revision = 1,
+    configure = [
+        # These two seds lets the build system respect the GCC variable
+        step(["sed", "-i", "s/CC = cc/CC = $(GCC)/g", THIS_SOURCE_DIR + "/config/Makefile.linux"]),
+        step(["sed", "-i", "s/LD = cc/LD = $(GCC)/g", THIS_SOURCE_DIR + "/config/Makefile.linux"]),
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(
+            ["make", "-j" + PARALLELISM],
+            environ = {
+                "GCC": ARCH_TRIPLE + "-gcc",
+                # We don't want to install libs in /usr/lib64, so disable that (like gentoo does)
+                "M_ARCH": "",
+            },
+        ),
+        step(
+            ["make", "install"],
+            environ = {
+                "DESTDIR": THIS_COLLECT_DIR,
+                "GCC": ARCH_TRIPLE + "-gcc",
+                "M_ARCH": "",
+            },
+        ),
+    ],
+)
+
+package(
+    name = "glu",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/mesa/glu.git",
+        "tag": "glu-9.0.3",
+        "version": "9.0.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libstdc++",
+        "mesa",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "gst-plugins-bad",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        # "summary": "Basepack of plugins for GStreamer",
+        # "description": "The GStreamer Base Plug-ins is a well-groomed and well-maintained collection of GStreamer plug-ins and elements, spanning the range of possible types of elements one would want to write for GStreamer.",
+        "spdx": "LGPL-2.0-or-later GPL-2.0-or-later",
+        "website": "https://gstreamer.freedesktop.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-bad.git",
+        "tag": "1.19.1",
+        "version": "1.19.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "cairo",
+        "curl",
+        "glib",
+        "gstreamer",
+        "lcms",
+        "libdrm",
+        "libgudev",
+        "libwebp",
+        "libx11",
+        "libxcb",
+        "libxkbcommon",
+        "mesa",
+        "pango",
+        "openssl",
+        "opus",
+        "wayland",
+        "wayland-protocols",
+        "wpebackend-fdo",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "--wrap-mode=nodownload",
+            "-Dexamples=disabled",
+            "-Dpackage-origin=https://github.com/no92/linux-mlibc/",
+            "-Dpackage-name=\"GStreamer 1.19.1 Linux-mlibc\"",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "gst-plugins-base",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Basepack of plugins for GStreamer",
+        "description": "The GStreamer Base Plug-ins is a well-groomed and well-maintained collection of GStreamer plug-ins and elements, spanning the range of possible types of elements one would want to write for GStreamer.",
+        # "summary": "Basepack of plugins for GStreamer",
+        # "description": "The GStreamer Base Plug-ins is a well-groomed and well-maintained collection of GStreamer plug-ins and elements, spanning the range of possible types of elements one would want to write for GStreamer.",
+        "spdx": "LGPL-2.0-or-later GPL-2.0-or-later",
+        "website": "https://gstreamer.freedesktop.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-1.28.1.tar.xz",
+        "format": "tar.xz",
+        "extract_path": "gst-plugins-base-1.28.1",
+        "checksum": "blake2b:9a7690c52b54521d747553387d4e6c47623e6fb47701d767eb16630724a1ab5ecfebd7ef87c4afb85c4842c369a7e94e983afa8f72d4224e2f50234ed77cef7a",
+        "version": "1.28.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "alsa-lib",
+        # "gdk-pixbuf",
+        "glib",
+        "gstreamer",
+        # "gtk+-3",
+        "iso-codes",
+        "libdrm",
+        "libgudev",
+        "libjpeg-turbo",
+        "libpng",
+        "libogg",
+        "libtheora",
+        "libvorbis",
+        "libx11",
+        "libxext",
+        "mesa",
+        "opus",
+        "pango",
+        "wayland",
+        "wayland-protocols",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dintrospection=disabled",
+            "--wrap-mode=nodownload",
+            "-Dorc=disabled",
+            "-Dexamples=disabled",
+            "-Dpackage-origin=https://github.com/managarm /linux-mlibc/",
+            "-Dpackage-name=\"GStreamer 1.28.1 Linux-mlibc\"",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "gst-plugins-good",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        # "summary": "Basepack of plugins for GStreamer",
+        # "description": "The GStreamer Base Plug-ins is a well-groomed and well-maintained collection of GStreamer plug-ins and elements, spanning the range of possible types of elements one would want to write for GStreamer.",
+        "spdx": "LGPL-2.0-or-later GPL-2.0-or-later",
+        "website": "https://gstreamer.freedesktop.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-good.git",
+        "tag": "1.19.1",
+        "version": "1.19.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "bzip2",
+        "cairo",
+        "gdk-pixbuf",
+        "glib",
+        "gtk+-3",
+        "gstreamer",
+        "libjpeg-turbo",
+        "libpng",
+        "libsoup",
+        "libx11",
+        "libxext",
+        "libxfixes",
+        "libxdamage",
+        "mesa",
+        "nasm",
+        "wayland-protocols",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "--wrap-mode=nodownload",
+            "-Dexamples=disabled",
+            "-Dpackage-origin=https://github.com/no92/linux-mlibc/",
+            "-Dpackage-name=\"GStreamer 1.19.1 Linux-mlibc\"",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "gstreamer",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Open source multimedia framework",
+        "description": "This package contains a streaming media framework that enables applications to share a common set of plugins for tasks such as video encoding and decoding, audio encoding and decoding, audio and video filters, audio visualisation, web streaming and anything else that streams in real-time or otherwise. This package only provides base functionality and libraries of the GStreamer stack.",
+        "spdx": "LGPL-2.0-or-later",
+        "website": "https://gstreamer.freedesktop.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-1.28.1.tar.xz",
+        "format": "tar.xz",
+        "extract_path": "gstreamer-1.28.1",
+        "checksum": "blake2b:856a7556ef18e10698750db3223fe03d6d692bd4aa2e5d4675c647d46f80f21d4817d764df07b1a3408fbf7e8bda71cbeb1d0470f47caf23f0d41d6ff72c3125",
+        "version": "1.28.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dtools=enabled",
+            "-Dlibexecdir=/usr/libexec",
+            "-Dintrospection=disabled",
+            "-Dptp-helper-permissions=setuid-root",
+            "-Dptp-helper-setuid-user=nobody",
+            "-Dptp-helper-setuid-group=nobody",
+            "-Dlibunwind=disabled",
+            "-Dlibdw=disabled",
+            "-Dgst_debug=false",
+            "-Dcheck=disabled",
+            "-Dpackage-origin=https://github.com/managarm/linux-mlibc/",
+            "-Dpackage-name=\"GStreamer 1.28.1 Linux-mlibc\"",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "harfbuzz",
+    architecture = ARCH,
+    metadata = {
+        "summary": "An OpenType text shaping engine",
+        "description": "This package contains an OpenType text shaping engine.",
+        "spdx": "ISC",
+        "website": "https://harfbuzz.github.io/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/harfbuzz/harfbuzz.git",
+        "tag": "13.2.1",
+        "version": "13.2.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "cairo",
+        "freetype",
+        "graphite2",
+        "glib",
+        "icu",
+        "libgcc",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "meson",
+            "setup",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--cross-file",
+            SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+            "--prefix=/usr",
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dgraphite2=enabled",
+            "-Dglib=enabled",
+            "-Dgobject=enabled",
+            "-Dicu=enabled",
+            "-Dfreetype=enabled",
+            "-Dcairo=enabled",
+            "-Dintrospection=disabled",
+            "-Ddocs=disabled",
+            "-Dtests=disabled",  # Disabled due to a linking error
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "lcms",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A lightweight, speed optimized color management engine",
+        "description": "The Little Color Management System is a small-footprint color management engine, with special focus on accuracy and performance. It uses the International Color Consortium standard (ICC), which is the modern standard for color management.",
+        "spdx": "MIT",
+        "website": "http://www.littlecms.com/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/mm2/Little-CMS.git",
+        "tag": "lcms2.18",
+        "version": "2.18",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "1"}),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libjpeg-turbo",
+        "libtiff",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--with-zlib",
+            "--with-jpeg",
+            "--with-tiff",
+            "--with-threads",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libcanberra",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Portable sound event library",
+        "description": "libcanberra is an implementation of the XDG Sound Theme and Name Specifications, for generating event sounds on free desktops, such as GNOME.",
+        "spdx": "LGPL-2.1-or-later",
+        "website": "http://0pointer.de/lennart/projects/libcanberra/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://repos.managarm.org/sources/tarballs/libcanberra-0.30.tar.xz",
+        "format": "tar.xz",
+        "extract_path": "libcanberra-0.30",
+        "checksum": "blake2b:c90c6863738b103c256eeb0907060a0f74b73ef50ac0728d2114aa558a7a1ad7cbae4184860573d3fac0032eba77327a4de94c459b99a81c3dc19da0e98adfda",
+        "version": "0.30",
+        "patch_path_strip": 1,
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["autoreconf", "-fvi"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "alsa-lib",
+        "gtk+-3",
+        "gstreamer",
+        "libtool",
+        "libvorbis",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--enable-shared",
+            "--disable-oss",
+            "--disable-gtk",
+        ]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM]),
+        step(["make", "docdir=" + THIS_COLLECT_DIR + "/usr/share/doc/libcanberra-0.30", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "libdisplay-info",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "Simple framework for writing Vulkan layers",
+        "description": "libdisplay-info is a simple framework for writing Vulkan layers.",
+        "spdx": "MIT",
+        "website": "https://gitlab.freedesktop.org/emersion/libdisplay-info",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/emersion/libdisplay-info.git",
+        "tag": "0.3.0",
+        "version": "0.3.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-hwdata",
+        PKGCONFIG_FOR_TARGET,
+        PKGCONFIG_FOR_HOST,
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "meson",
+            "setup",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--cross-file",
+            SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+            "--prefix=/usr",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "libdmtx",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The DMTX library for Data Matrix barcodes",
+        "description": "This package contains the DMTX library for creating and decoding Data Matrix barcodes.",
+        "spdx": "BSD",
+        "website": "https://github.com/dmtx/libdmtx",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/dmtx/libdmtx.git",
+        "tag": "v0.7.8",
+        "version": "0.7.8",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+        ]),
+    ],
+    build = [
+        step(["make", "V=1", "-j" + PARALLELISM]),
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)
+
+package(
+    name = "libepoxy",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Library for handling OpenGL function pointer management",
+        "description": "libdisplay-info is a library for handling OpenGL function pointer management.",
+        "spdx": "MIT",
+        "website": "https://github.com/anholt/libepoxy",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/anholt/libepoxy.git",
+        "tag": "1.5.10",
+        "version": "1.5.10",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "mesa",
+        "xorg-proto",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "libglvnd",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The GL Vendor-Neutral Dispatch library",
+        "description": "This package contains the GL Vendor-Neutral Dispatch library.",
+        "spdx": "MIT",
+        "website": "https://gitlab.freedesktop.org/glvnd/libglvnd",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/glvnd/libglvnd.git",
+        "tag": "v1.7.0",
+        "version": "1.7.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "libxext",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dasm=disabled",
+            "-Dx11=enabled",
+            "-Degl=true",
+            "-Dglx=enabled",
+            "-Dgles1=true",
+            "-Dgles2=true",
+            "-Dtls=true",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "libjpeg-turbo",
+    architecture = ARCH,
+    metadata = {
+        "summary": "MMX, SSE, and SSE2 SIMD accelerated JPEG library",
+        "description": "libjpeg-turbo is a fork of the original IJG libjpeg which uses SIMD to accelerate baseline JPEG compression and decompression. libjpeg is a library that implements JPEG image encoding, decoding and transcoding.",
+        "spdx": "BSD-3-Clause ZLIB",
+        "website": "https://libjpeg-turbo.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/libjpeg-turbo/libjpeg-turbo.git",
+        "tag": "3.1.3",
+        "version": "3.1.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DCMAKE_BUILD_TYPE=RELEASE",
+            "-DENABLE_STATIC=FALSE",
+            "-DCMAKE_INSTALL_DOCDIR=/usr/share/doc/libjpeg-turbo-3.1.3",
+            "-DCMAKE_INSTALL_DEFAULT_LIBDIR=lib",
+            "-DWITH_JPEG8=ON",
+            "-DCMAKE_SYSTEM_PROCESSOR=" + ARCH,
+            THIS_SOURCE_DIR + "/",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libogg",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Ogg media file format library",
+        "description": "This package contains the Ogg file structure. This is useful for creating (encoding) or playing (decoding) a single physical bit stream.",
+        "spdx": "BSD",
+        "website": "https://xiph.org/ogg/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/xiph/ogg.git",
+        "tag": "v1.3.6",
+        "version": "1.3.6",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "1"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libpng",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Portable Network Graphics library",
+        "description": "This package contains libraries used by other programs for reading and writing PNG files. The PNG format was designed as a replacement for GIF and, to a lesser extent, TIFF, with many improvements and extensions and lack of patent problems.",
+        "spdx": "no-spdx: libpng",
+        "website": "http://www.libpng.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://downloads.sourceforge.net/libpng/libpng-1.6.55.tar.xz",
+        "format": "tar.xz",
+        "extract_path": "libpng-1.6.55",
+        "checksum": "blake2b:2fd88e6e9f4e72edbafbfdd6d8e78522033920a250f8cb37f29ba8e9593cdf006b06f4e73de4e83fc5ddaaa3725362f27f5a16727ae841fd8969b74f28517ec4",
+        "version": "1.6.55",
+        "patch_path_strip": 1,
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["git", "clean", "-xf", "-e", "*.xbstrap"]),
+            step(["autoreconf", "-fvi"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--with-sysroot=" + SYSROOT_DIR,  # Set libtool's lt_sysroot.
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libtheora",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Theora Video Compression Codec",
+        "description": "This package contains the Theora Video Compression Codec.",
+        "spdx": "BSD",
+        "website": "https://www.theora.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/xiph/theora.git",
+        "tag": "v1.2.0",
+        "version": "1.2.0",
+        "tools_required": [
+            "cross-gcc",
+            "cross-autoconf-v2.71",
+            "cross-automake-v1.16",
+            "cross-libtool",
+            "cross-pkg-config",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libogg",
+        "libvorbis",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--disable-spec",
+            "--disable-sdltest",
+            "--disable-vorbistest",
+            "--disable-oggtest",
+            "--disable-examples",
+            "--disable-asm",
+        ], environ = {"HAVE_DOXYGEN": "false"}),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libtiff",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Tag Image File Format (TIFF) library",
+        "description": "This package contains the TIFF libraries and associated utilities. The libraries are used by many programs for reading and writing TIFF files and the utilities are used for general work with TIFF files.",
+        "spdx": "libtiff",
+        "website": "http://libtiff.maptools.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.com/libtiff/libtiff.git",
+        "tag": "v4.7.1",
+        "version": "4.7.1",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-cmake",
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "freeglut",
+        "libjpeg-turbo",
+        "xz-utils",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--enable-shared",
+            "--with-docdir=/usr/share/doc/libtiff-4.7.1",
+            "--without-x",
+            "--enable-zlib",
+            "--enable-zstd",
+            "--enable-jpeg",
+            "--enable-lzma",
+            "--disable-webp",
+            "--enable-cxx",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libvorbis",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Ogg Vorbis sound file format library",
+        "description": "This package contains a general purpose audio and music encoding format. This is useful for creating (encoding) and playing (decoding) sound in an open (patent free) format.",
+        "spdx": "BSD",
+        "website": "https://xiph.org/vorbis/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/xiph/vorbis.git",
+        "tag": "v1.3.7",
+        "version": "1.3.7",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "1"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libogg",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "libwebp",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A lossy image compression format",
+        "description": "This package contains a library and support programs to encode and decode images in WebP format.",
+        "spdx": "BSD-3-Clause",
+        "website": "https://github.com/webmproject/libwebp",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/webmproject/libwebp.git",
+        "tag": "v1.6.0",
+        "version": "1.6.0",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "freeglut",
+        "libjpeg-turbo",
+        "libpng",
+        "libtiff",
+        # "sdl2",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--enable-libwebpmux",
+            "--enable-libwebpdemux",
+            "--enable-libwebpdecoder",
+            "--enable-libwebpextras",
+            "--enable-swap-16bit-csp",
+            "--disable-static",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "mesa",
+    labels = ["aarch64"],
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/mesa/mesa.git",
+        "tag": "mesa-26.0.3",
+        "version": "26.0.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "wayland-scanner",
+        PKGCONFIG_FOR_TARGET,
+        PKGCONFIG_FOR_HOST,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libdrm",
+        "libglvnd",
+        "libx11",
+        "libxcb",
+        "libxdamage",
+        "libxext",
+        "libxfixes",
+        "libxrandr",
+        "libxshmfence",
+        "libxxf86vm",
+        "llvm",
+        "wayland",
+        "wayland-protocols",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file", "meson.cross-file"]),
+        step([
+            "sed",
+            "-i",
+            "/^# sed adds binaries here.$/a llvm-config = '" + SOURCE_ROOT + "/scripts/cross-llvm-config'",
+            "meson.cross-file",
+        ]),
+        step([
+            "meson",
+            "setup",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--cross-file",
+            "meson.cross-file",
+            "--prefix=/usr",
+            "--libdir=lib",
+            # The debug build type enables some additional output from Mesa.
+            "--buildtype=debugoptimized",
+            # "--buildtype=debug",
+            "-Dglx=dri",
+            "-Dgallium-drivers=llvmpipe,virgl",
+            "-Dvulkan-drivers=",
+            "-Dglvnd=enabled",
+            # Force Mesa to build with LLVM.
+            "-Dllvm=enabled",
+            "-Dgallium-va=disabled",
+            "-Dshared-glapi=enabled",
+            "-Degl=enabled",
+            "-Dgbm=enabled",
+            "-Dgles1=enabled",
+            "-Dgles2=enabled",
+            "-Dzstd=enabled",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "opus",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Open codec for interactive speech and music transmission over the Internet",
+        "description": "Opus is a lossy audio compression format developed by the Internet Engineering Task Force (IETF) that is particularly suitable for interactive speech and audio transmission over the Internet. This package provides the Opus development library and headers.",
+        "spdx": "BSD-3-Clause",
+        "website": "https://opus-codec.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-libs"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.xiph.org/xiph/opus.git",
+        "tag": "v1.6.1",
+        "version": "1.6.1",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], isolate_network = False),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--docdir=/usr/share/doc/opus-1.6.1",
+            "--disable-static",
+            "--disable-intrinsics",
+            "--disable-doc",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "zxing-cpp",
+    architecture = ARCH,
+    metadata = {
+        "summary": "ZXing (\"Zebra Crossing\") barcode image processing library",
+        "description": "ZXing (\"Zebra Crossing\") is an open-source library for reading and generating barcodes.",
+        "spdx": "Apache-2.0",
+        "website": "https://github.com/zxing-cpp/zxing-cpp",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["media-gfx"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/zxing-cpp/zxing-cpp.git",
+        "tag": "v2.3.0",
+        "version": "2.3.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DZXING_USE_BUNDLED_ZINT=OFF",
+            "-DZXING_EXAMPLES=OFF",
+            "-DZXING_BLACKBOX_TESTS=OFF",
+            "-DZXING_UNIT_TESTS=OFF",
+            "-DZXING_DEPENDENCIES=LOCAL",
+            "-DZXING_WRITERS=OLD",
+            "-DZXING_EXPERIMENTAL_API=FALSE",
+            THIS_SOURCE_DIR + "/",
+        ]),
+    ],
+    build = ninja_build(),
+)

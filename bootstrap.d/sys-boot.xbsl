@@ -1,0 +1,85 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "arch_dep")
+load("build.xbsl", "autotools_configure", "make_build")
+
+source(
+    name = "image_create",
+    subdir = "ports",
+    git = "https://github.com/qookei/image_create.git",
+    branch = "master",
+    rolling_version = True,
+    version = "0.0pl" + ROLLING_ID,
+)
+
+source(
+    name = "limine",
+    subdir = "ports",
+    git = "https://github.com/limine-bootloader/limine.git",
+    tag = "v10.6.1",
+    version = "10.6.1",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    regenerate = [
+        step(["./bootstrap"], isolate_network = False, environ = {"NOCONFIGURE": "yes"}),
+    ],
+)
+
+tool(
+    name = "host-limine",
+    architecture = ARCH,
+    labels = ["aarch64", "riscv64"],
+    from_source = "limine",
+    tools_required = [
+        "host-llvm-toolchain",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=" + PREFIX,
+            "--enable-all",
+            "--disable-uefi-loongarch64",
+            "LDFLAGS=-static",
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["mkdir", "-p", PREFIX + "/share/limine"]),
+        step(["cp", "-rv", "bin/.", PREFIX + "/share/limine/"]),
+    ],
+)
+
+package(
+    name = "limine",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    from_source = "limine",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(
+            # x86_64 flags
+            arch_dep(["x86_64"], [
+                "--enable-uefi-ia32",
+                "--enable-uefi-x86-64",
+                "--enable-uefi-cd",
+                "--enable-bios",
+                "--enable-bios-cd",
+                "--enable-bios-pxe",
+            ]) +
+            # aarch64 flags
+            arch_dep(["aarch64"], ["--enable-uefi-aarch64"]) +
+            # riscv64 flags
+            arch_dep(["riscv64"], ["--enable-uefi-riscv64"]) +
+            ["TOOLCHAIN_FOR_TARGET=" + ARCH_TRIPLE + "-"],
+        ),
+    ],
+    build = make_build(),
+)

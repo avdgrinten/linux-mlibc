@@ -1,0 +1,684 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE")
+load("build.xbsl", "cmake_host", "ninja_build")
+
+def qt_cmake_cross(args = []):
+    """CMake (Ninja generator) for a Qt module against the cross-qt6 host tools, as a Debug build for /usr."""
+    return step([
+        "cmake",
+        "-GNinja",
+        "-DQT_HOST_PATH=" + BUILD_ROOT + "/tools/cross-qt6",
+        "-DCMAKE_INSTALL_PREFIX=/usr",
+        "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+        "-DCMAKE_BUILD_TYPE=Debug",
+    ] + args + [THIS_SOURCE_DIR])
+
+source(
+    name = "qt6",
+    subdir = "ports",
+    # This may seem strange, but is actually correct
+    git = "https://code.qt.io/qt/qt5.git",
+    tag = "v6.11.0",
+    version = "6.11.0",
+    regenerate = [
+        # Get the submodules that we'll need as a host tool
+        step(["git", "remote", "set-url", "origin", "https://code.qt.io/qt/qt5.git"]),
+        step(["./init-repository", "-f", "--module-subset", "qtbase,qtsvg,qtimageformats,qtshadertools,qtlanguageserver,qtdeclarative,qtwayland,qtmultimedia,qttools,qt5compat,qtsensors,qtcharts,qtpositioning,qtspeech,qtlocation"], isolate_network = False),
+    ],
+)
+
+# We do a limited superbuild with only the needed modules of Qt6 to satisfy host tooling.
+tool(
+    name = "cross-qt6",
+    architecture = ARCH,
+    from_source = "qt6",
+    tools_required = [
+        "cross-cmake",
+        "wayland-scanner",
+    ],
+    revision = 2,
+    configure = [
+        cmake_host([
+            "-DBUILD_SHARED_LIBS=ON",
+            "-DQT_BUILD_EXAMPLES=OFF",
+            "-DQT_BUILD_TESTS=OFF",
+            "-DFEATURE_xkbcommon=ON",
+            "-DFEATURE_xkbcommon_x11=ON",
+            "-DFEATURE_xlib=ON",
+            "-DFEATURE_xcb=ON",
+            "-DFEATURE_xcb_xlib=ON",
+            "-DFEATURE_opengl=ON",
+            "-DFEATURE_egl=ON",
+        ]),
+    ],
+    compile = [
+        step(["cmake", "--build", ".", "--parallel", PARALLELISM]),
+    ],
+    install = [
+        step(["cmake", "--install", "."]),
+    ],
+)
+
+package(
+    name = "qt5compat",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Qt module containing the unsupported Qt 5 APIs",
+        "description": "This package provides the Qt5 compatibility package, containing the unsupported Qt5 APIs.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only FDL-1.3-only",
+        "website": "https://github.com/qt/qt5compat",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qt5compat.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "icu",
+        "qtbase6",
+        "qtdeclarative6",
+        "qtshadertools6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtbase6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 base libraries",
+        "description": "This package provides the Qt6 base libraries, including QtCore, QtGui, QtWidgets and QtNetwork.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtbase.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://code.qt.io/qt/qtbase.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-cmake",
+        "cross-qt6",
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "at-spi2-core",
+        "brotli",
+        "dbus",
+        "double-conversion",
+        "fontconfig",
+        "freetype",
+        "glib",
+        "harfbuzz",
+        "icu",
+        "libdrm",
+        "libevdev",
+        "libice",
+        "libiconv",
+        "libinput",
+        "libjpeg-turbo",
+        "libpng",
+        "libsm",
+        "libx11",
+        "libxcb",
+        "libxcursor",
+        "libxkbcommon",
+        "libxi",
+        "libxinerama",
+        "libxrender",
+        "mesa",
+        "mtdev",
+        "openssl",
+        "pcre2",
+        "sqlite",
+        "wayland",
+        "wayland-protocols",
+        "xcb-util-cursor",
+        "xcb-util-image",
+        "xcb-util-keysyms",
+        "xcb-util-render-util",
+        "xcb-util-wm",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DQT_HOST_PATH=" + BUILD_ROOT + "/tools/cross-qt6",
+            "-DQT_FORCE_BUILD_TOOLS=ON",
+            "-DQT_NO_GENERATE_QMAKE_WRAPPER_FOR_TARGET=ON",
+            "-DBUILD_WITH_PCH=OFF",
+            "-DCMAKE_INSTALL_PREFIX=" + THIS_COLLECT_DIR + "/usr",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_BUILD_TYPE=Debug",
+            "-DINSTALL_BINDIR=bin",
+            "-DINSTALL_INCLUDEDIR=include/qt6",
+            "-DINSTALL_LIBDIR=lib",
+            "-DINSTALL_ARCHDATADIR=lib/qt6",
+            "-DINSTALL_PLUGINSDIR=lib/qt6/plugins",
+            "-DINSTALL_LIBEXECDIR=lib/qt6/libexec",
+            "-DINSTALL_QMLDIR=lib/qt6/qml",
+            "-DINSTALL_DATADIR=share/qt6",
+            "-DINSTALL_DOCDIR=share/qt6-doc",
+            "-DINSTALL_TRANSLATIONSDIR=share/qt6/translations",
+            "-DINSTALL_SYSCONFDIR=/etc/xdg",
+            "-DINSTALL_MKSPECSDIR=lib/qt6/mkspecs",
+            "-DINSTALL_EXAMPLESDIR=share/qt6/examples",
+            "-DBUILD_SHARED_LIBS=ON",
+            "-DQT_BUILD_EXAMPLES=OFF",
+            "-DQT_BUILD_TESTS=OFF",
+            "-DQT_FEATURE_concurrent=ON",
+            "-DQT_FEATURE_dbus=ON",
+            "-DQT_FEATURE_gui=ON",
+            "-DQT_FEATURE_network=ON",
+            "-DQT_FEATURE_printsupport=ON",
+            "-DQT_FEATURE_sql=ON",
+            "-DQT_FEATURE_testlib=ON",
+            "-DQT_FEATURE_widgets=ON",
+            "-DQT_FEATURE_wayland=ON",
+            "-DQT_FEATURE_vulkan=OFF",
+            "-DQT_FEATURE_libudev=ON",
+            "-DQT_FEATURE_icu=ON",
+            "-DQT_FEATURE_glib=ON",
+            "-DQT_FEATURE_pcre2=ON",
+            "-DQT_FEATURE_xml=ON",
+            "-DQT_FEATURE_harfbuzz=ON",
+            "-DQT_FEATURE_xkbcommon=ON",
+            "-DQT_FEATURE_xkbcommon_x11=ON",
+            "-DQT_FEATURE_libinput=ON",
+            "-DQT_FEATURE_evdev=ON",
+            "-DQT_FEATURE_mtdev=ON",
+            "-DQT_FEATURE_egl=ON",
+            "-DQT_FEATURE_opengl=ON",
+            "-DQT_FEATURE_accessibility=ON",
+            "-DQT_FEATURE_xlib=ON",
+            "-DQT_FEATURE_xcb=ON",
+            "-DQT_FEATURE_xcb_xlib=ON",
+            "-DQT_FEATURE_eglfs_gbm=ON",
+            "-DQT_FEATURE_eglfs_egldevice=ON",
+            "-DQT_FEATURE_gtk3=OFF",
+            "-DQT_FEATURE_system_sqlite=ON",
+            "-DQT_FEATURE_cups=OFF",
+            "-DQT_FEATURE_ssl=ON",
+            "-DQT_FEATURE_jemalloc=OFF",
+            "-DQT_FEATURE_androiddeployqt=OFF",
+            "-DQT_UNITY_BUILD=ON",
+            THIS_SOURCE_DIR,
+        ], environ = {
+            "PKG_CONFIG_SYSROOT_DIR": BUILD_ROOT + "/system-root",
+            "PKG_CONFIG_LIBDIR": BUILD_ROOT + "/system-root/usr/lib/pkgconfig:" + BUILD_ROOT + "/system-root/usr/share/pkgconfig",
+        }),
+    ],
+    build = [
+        step(["cmake", "--build", ".", "--parallel", PARALLELISM]),
+        step(["cmake", "--install", "."]),
+    ],
+)
+
+package(
+    name = "qtdeclarative6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 declarative library",
+        "description": "This package provides the Qt6 declarative library, containing support for QML and QtQuick.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtdeclarative.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtdeclarative.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libxkbcommon",
+        "mesa",
+        "qtbase6",
+        "qtimageformats6",
+        "qtlanguageserver6",
+        "qtshadertools6",
+        "qtsvg6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtimageformats6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 imageformats library",
+        "description": "This package provides the Qt6 imageformats library, giving Qt6 support for several image formats.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtimageformats.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtimageformats.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libjpeg-turbo",
+        "libtiff",
+        "libwebp",
+        "mesa",
+        "qtbase6",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross([
+            "-DQT_FEATURE_jasper=OFF",
+            "-DQT_FEATURE_tiff=ON",
+            "-DQT_FEATURE_webp=ON",
+            "-DQT_FEATURE_mng=OFF",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtlanguageserver6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 LSP library",
+        "description": "This package provides the Qt6 LSP (Language Server Protocol) library, giving Qt6 support for LSP.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtlanguageserver.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtlanguageserver.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtlocation6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Location (places, maps, navigation) library for the Qt6 framework",
+        "description": "This package provides the Qt6 location library, containing support for locations like places, maps and navigating.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only FDL-1.3-only",
+        "website": "https://github.com/qt/qtlocation",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtlocation.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+        "qtpositioning6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtmultimedia6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 multimedia library",
+        "description": "This package provides the Qt6 multimedia library, containing support for multimedia (audio, video, radio and camera's) in Qt6.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtmultimedia.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtmultimedia.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libglvnd",
+        "gstreamer",
+        "gst-plugins-base",
+        "qtbase6",
+        "qtdeclarative6",
+        "qtshadertools6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross([
+            "-DQT_DFEATURE_gstreamer=ON",
+            "-DQT_DFEATURE_alsa=OFF",
+            "-DQT_DFEATURE_pulseaudio=OFF",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtpositioning6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Physical position determination library for the Qt6 framework",
+        "description": "This package provides the Qt6 positioning library, containing support for physical position determination.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only FDL-1.3-only",
+        "website": "https://github.com/qt/qtpositioning",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtpositioning.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtsensors6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Hardware sensor access library for the Qt6 framework",
+        "description": "This package provides the hardware sensor access library for the Qt6 framework.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtspeech.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtsensors.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtshadertools6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 shadertools library",
+        "description": "This package provides the Qt6 shadertools library, giving Qt6 shader support.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtshadertools.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtshadertools.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libxkbcommon",
+        "mesa",
+        "qtbase6",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DQT_HOST_PATH=" + BUILD_ROOT + "/tools/cross-qt6",
+            "-DQT_FORCE_BUILD_TOOLS=ON",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_BUILD_TYPE=Debug",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtspeech6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Text-to-speech library for the Qt6 framework",
+        "description": "This package provides the text-to-speech library for the Qt6 framework.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtspeech.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtspeech.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+        "qtmultimedia6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtsvg6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 SVG library",
+        "description": "This package provides the Qt6 SVG library, giving Qt6 SVG support.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtsvg.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtsvg.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qttools6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Qt Tools Collection",
+        "description": "This package provides the Qt6 tools and supporting libraries.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtdeclarative.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://code.qt.io/qt/qttools.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+        "regenerate": [
+            step(["git", "submodule", "update", "--init", "--recursive"], isolate_network = False),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross([
+            "-DCMAKE_DISABLE_FIND_PACKAGE_litehtml=ON",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "qtwayland6",
+    architecture = ARCH,
+    metadata = {
+        "summary": "The Qt6 Wayland library",
+        "description": "This package provides the Qt6 Wayland library, giving Qt6 Wayland support.",
+        "spdx": "GPL-2.0-only GPL-3.0-only LGPL-3.0-only GFDL-1.3-only",
+        "website": "https://code.qt.io/cgit/qt/qtwayland.git/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-qt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "http://code.qt.io/qt/qtwayland.git",
+        "tag": "v6.11.0",
+        "version": "6.11.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libxkbcommon",
+        "mesa",
+        "qtbase6",
+        "qtdeclarative6",
+        "wayland",
+    ],
+    revision = 1,
+    configure = [
+        qt_cmake_cross(),
+    ],
+    build = ninja_build(),
+)

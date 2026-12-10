@@ -1,0 +1,344 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE")
+load("build.xbsl", "autotools_configure", "make_build", "ninja_build")
+
+package(
+    name = "brotli",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Generic-purpose lossless compression algorithm",
+        "description": "This package contains a compressor and decompressor for the brotli compression format.",
+        "spdx": "MIT",
+        "website": "https://github.com/google/brotli",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/google/brotli.git",
+        "tag": "v1.2.0",
+        "version": "1.2.0",
+    },
+    revision = 1,
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DCMAKE_BUILD_TYPE=Release",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "bzip2",
+    architecture = ARCH,
+    metadata = {
+        "summary": "A high-quality data compressor",
+        "description": "This package contains programs for compressing and decompressing files.",
+        "spdx": "bzip2-1.0.6",
+        "website": "https://gitlab.com/federicomenaquintero/bzip2",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://www.sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+        "format": "tar.gz",
+        "checksum": "blake2b:22ab3acd84f4db8c3d6f59340c252faedfd4447cea00dafbd652e65b6cf8a20adf6835c22e58563004cfafdb15348c924996230b4b23cae42da5e25eeac4bdad",
+        "extract_path": "bzip2-1.0.8",
+        "version": "1.0.8",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        # Remove the test directory from the Makefile, as it tries to run (and fail on) the tests
+        step("sed -i s/\"all: libbz2.a bzip2 bzip2recover test\"/\"all: libbz2.a bzip2 bzip2recover\"/ " + THIS_BUILD_DIR + "/Makefile"),
+    ],
+    build = [
+        # Building Makefile-libbz2_so first makes all programs link agains libbz2.so
+        step(["make", "CC=" + ARCH_TRIPLE + "-gcc", "CFLAGS=-fPIC", "-f", "Makefile-libbz2_so"]),
+        step(["make", "clean"]),
+        step(["make", "CC=" + ARCH_TRIPLE + "-gcc", "CFLAGS=-fPIC", "-j" + PARALLELISM]),
+        step(["make", "PREFIX=" + THIS_COLLECT_DIR + "/usr", "install"]),
+        step(["ln", "-sf", "bzdiff", THIS_COLLECT_DIR + "/usr/bin/bzcmp"]),
+        step(["ln", "-sf", "bzgrep", THIS_COLLECT_DIR + "/usr/bin/bzegrep"]),
+        step(["ln", "-sf", "bzgrep", THIS_COLLECT_DIR + "/usr/bin/bzfgrep"]),
+        step(["ln", "-sf", "bzmore", THIS_COLLECT_DIR + "/usr/bin/bzless"]),
+    ],
+)
+
+package(
+    name = "gzip",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "The standard GNU compressor",
+        "description": "This package provides the standard GNU file compression utilities.",
+        "spdx": "GPL-3.0-only",
+        "website": "https://www.gnu.org/software/gzip/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://git.savannah.gnu.org/git/gzip.git",
+        "tag": "v1.14",
+        "version": "1.14",
+        "sources_required": [
+            "gnulib",
+        ],
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["python3", SOURCE_ROOT + "/scripts/checkout-gnulib.py", SOURCE_ROOT + "/ports/gnulib"]),
+            step(["./bootstrap", "--skip-po"]),
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/lib/Makefile"),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "lz4",
+    architecture = ARCH,
+    labels = ["aarch64", "riscv64"],
+    metadata = {
+        "summary": "Extremely Fast Compression algorithm",
+        "description": "This package provides tools to compress and decompress files in .lz4 format.",
+        "spdx": "BSD-2-Clause",
+        "website": "https://github.com/lz4/lz4",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/lz4/lz4.git",
+        "tag": "v1.10.0",
+        "version": "1.10.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            THIS_SOURCE_DIR + "/build/cmake",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "libarchive",
+    labels = ["aarch64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "Multi-format archive and compression library",
+        "description": "This package provides a common library to interface with the most used file compression standards.",
+        "spdx": "BSD-2-Clause",
+        "website": "https://www.libarchive.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/libarchive/libarchive.git",
+        "tag": "v3.8.6",
+        "version": "3.8.6",
+    },
+    tools_required = [
+        "cross-cmake",
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "acl",
+        "libexpat",
+        "libiconv",
+        "libxml",
+        "openssl",
+        "xz-utils",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "tar",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "The best way to make a tarball",
+        "description": "This package provides the GNU tar program, commonly used to distribute files or make backups.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/tar/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "url": "https://ftpmirror.gnu.org/gnu/tar/tar-1.35.tar.xz",
+        "checksum": "blake2b:e1a200d21f433cd7d917dd979db16919a9167056ae62cf7d038a6118e56b2fe419cd4a396eee66f1f4dc13a8dc380e23f6ffd7ee0ca84e5dd9ad9411f60e002c",
+        "format": "tar.xz",
+        "extract_path": "tar-1.35",
+        "version": "1.35",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step([
+                "cp",
+                BUILD_ROOT + "/tools/cross-automake-v1.15/share/automake-1.15/config.sub",
+                THIS_SOURCE_DIR + "/build-aux/",
+            ]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-nls",
+        ]),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/lib/Makefile"),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/src/Makefile"),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "xz-utils",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "Utilities for managing LZMA compressed files",
+        "description": "This package provides the programs to compress and decompress lzma and xz compressed files.",
+        "spdx": "no-spdx: Public Domain",
+        "website": "https://tukaani.org/xz/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/tukaani-project/xz.git",
+        "tag": "v5.8.1",
+        "version": "5.8.1",
+        "disable_shallow_fetch": True,
+        "tools_required": [
+            "cross-autoconf-v2.69",
+            "cross-automake-v1.15",
+            "cross-libtool",
+        ],
+        "regenerate": [
+            step(["./autogen.sh", "--no-po4a", "--no-doxygen"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-static",
+            "--disable-nls",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "zstd",
+    labels = ["aarch64", "riscv64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "zstd fast compression library",
+        "description": "This package provides the programs to interact with Zstandard compressed files.",
+        "spdx": "BSD-3-Clause",
+        "website": "https://facebook.github.io/zstd/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-arch"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/facebook/zstd.git",
+        "tag": "v1.5.7",
+        "version": "1.5.7",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "xz-utils",
+        "zlib",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "prefix=/usr", "-j" + PARALLELISM], environ = {
+            "CC": ARCH_TRIPLE + "-gcc",
+            "CXX": ARCH_TRIPLE + "-g++",
+        }),
+        step(["make", "prefix=/usr", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+    ],
+)

@@ -1,0 +1,81 @@
+load("common.xbsl", "ARCH", "sh")
+load("build.xbsl", "autotools_configure", "make_build")
+
+package(
+    name = "libidn2",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "An implementation of the IDNA2008 specifications (RFCs 5890, 5891, 5892, 5893)",
+        "description": "This package provides a library for internationalized string handling based on standards from the Internet Engineering Task Force (IETF)'s IDN working group, designed for internationalized domain names.",
+        "spdx": "LGPL-3.0-or-later",
+        "website": "https://www.gnu.org/software/libidn/#libidn2",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["net-dns"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.com/libidn/libidn2.git",
+        "tag": "v2.3.2",
+        "version": "2.3.2",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./bootstrap"]),
+            step(["autoreconf", "-fvi"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libiconv",
+        "libunistring",
+    ],
+    revision = 1,
+    configure = [
+        # Remove some files from the source directory if they exist.
+        step(sh(
+            """
+            if [ -f {source_dir}/lib/gendata ]; then
+                rm -rv {source_dir}/lib/gendata
+            fi
+            """,
+            source_dir = THIS_SOURCE_DIR,
+        )),
+        step(sh(
+            """
+            if [ -f {source_dir}/lib/gentr46map ]; then
+                rm -rv {source_dir}/lib/gentr46map
+            fi
+            """,
+            source_dir = THIS_SOURCE_DIR,
+        )),
+        # Configure for the host, we need some files to be generated
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--disable-doc",
+            "--disable-nls",
+        ]),
+        # Broken out of tree build, but also broken in tree for some reason, work around it
+        step(["cp", "-v", THIS_SOURCE_DIR + "/lib/idna-tables-properties.csv", THIS_BUILD_DIR + "/lib/"]),
+        step(["cp", "-v", THIS_BUILD_DIR + "/lib/idn2.h", THIS_SOURCE_DIR + "/lib/"]),
+        # Build it so we get our files
+        step(["make", "-j" + PARALLELISM]),
+        # Copy the files to the source dir, where libidn2 wants them
+        step(["cp", "-v", THIS_BUILD_DIR + "/lib/gendata", THIS_SOURCE_DIR + "/lib/gendata"]),
+        step(["cp", "-v", THIS_BUILD_DIR + "/lib/gentr46map", THIS_SOURCE_DIR + "/lib/gentr46map"]),
+        # Finally, configure for managarm
+        autotools_configure([
+            "--with-sysroot=" + SYSROOT_DIR,  # Set libtool's lt_sysroot.
+            "--disable-static",
+            "--disable-doc",
+            "--disable-nls",
+        ]),
+        # Again, copy the header, it might've changed due to configure.
+        step(["cp", "-v", THIS_BUILD_DIR + "/lib/idn2.h", THIS_SOURCE_DIR + "/lib/"]),
+    ],
+    build = make_build(),
+)

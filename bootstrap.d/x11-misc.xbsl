@@ -1,0 +1,177 @@
+load("common.xbsl", "ARCH")
+load("build.xbsl", "autotools_configure", "cmake_cross", "make_build", "meson_cross_setup", "ninja_build")
+
+source(
+    name = "xorg-util-macros",
+    subdir = "ports",
+    git = "https://gitlab.freedesktop.org/xorg/util/macros.git",
+    tag = "util-macros-1.20.2",
+    version = "1.20.2",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    regenerate = [
+        step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+    ],
+)
+
+tool(
+    name = "host-xorg-macros",
+    labels = ["aarch64"],
+    architecture = "noarch",
+    exports_aclocal = True,
+    from_source = "xorg-util-macros",
+    revision = 1,
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=" + PREFIX,
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+package(
+    name = "sddm",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Simple Desktop Display Manager",
+        "description": "This package provides SDDM, a simple display manager.",
+        "spdx": "GPL-2.0-or-later",
+        "website": "https://github.com/sddm/sddm",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["x11-misc"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/sddm/sddm.git",
+        "tag": "v0.21.0",
+        "version": "0.21.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtdeclarative6",
+    ],
+    revision = 1,
+    configure = [
+        cmake_cross([
+            "-DCMAKE_BUILD_TYPE=Debug",
+            "-DBUILD_MAN_PAGES=OFF",
+            "-DBUILD_WITH_QT6=ON",
+            "-DDBUS_CONFIG_FILENAME=\"org.freedesktop.sddm.conf\"",
+            "-DRUNTIME_DIR=/run/sddm",
+            "-DSYSTEMD_TMPFILES_DIR=/usr/lib/tmpfiles.d",
+            "-DNO_SYSTEMD=OFF",
+            "-DUSE_ELOGIND=OFF",
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+        ]),
+    ],
+    build = ninja_build() + [
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/usr/lib/systemd/system/sddm.target.wants"]),
+        step(["ln", "-svn", "../sddm.service", THIS_COLLECT_DIR + "/usr/lib/systemd/system/sddm.target.wants/"]),
+        step(["cp", THIS_SOURCE_DIR + "/sddm.target", THIS_COLLECT_DIR + "/usr/lib/systemd/system/sddm.target"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/sddm", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/sddm-autologin", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/pam/sddm-greeter", THIS_COLLECT_DIR + "/etc/pam.d/"]),
+        step(["cp", SOURCE_ROOT + "/extrafiles/sddm.conf", THIS_COLLECT_DIR + "/etc/"]),
+    ],
+)
+
+package(
+    name = "shared-mime-info",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/xdg/shared-mime-info.git",
+        "tag": "Release-1-15",
+        "version": "1.15",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-python",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+        "itstool",
+        "libxml",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-update-mimedb",
+        ], environ = {"ITSTOOL": "/usr/bin/itstool"}),
+    ],
+    build = make_build(),
+    scripts = scripts(
+        post_install = [
+            script_step("echo \"Running update-mime-database; this may take a minute or 2...\""),
+            script_step("/usr/bin/update-mime-database /usr/share/mime/"),
+        ],
+    ),
+)
+
+package(
+    name = "xkeyboard-config",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config.git",
+        "tag": "xkeyboard-config-2.47",
+        "version": "2.47",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-xorg-macros",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "xorg-proto",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--buildtype=release",
+            "-Dxorg-rules-symlinks=true",
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "xorg-util-macros",
+    labels = ["aarch64"],
+    architecture = ARCH,
+    from_source = "xorg-util-macros",
+    tools_required = [
+        "cross-toolchain",
+        "host-xorg-macros",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+            "--disable-static",
+        ]),
+    ],
+    build = make_build(),
+)

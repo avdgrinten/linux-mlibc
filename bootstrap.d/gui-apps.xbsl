@@ -1,0 +1,82 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "PKGCONFIG_FOR_HOST", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "autotools_configure", "make_build", "ninja_build")
+
+package(
+    name = "swaybg",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/swaywm/swaybg",
+        "tag": "v1.1",
+        "version": "1.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "wayland-scanner",
+        PKGCONFIG_FOR_TARGET,
+        PKGCONFIG_FOR_HOST,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "cairo",
+        "gdk-pixbuf",
+        "wayland",
+        "wayland-protocols",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "meson",
+            "setup",
+            "--cross-file",
+            SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+            "--native-file",
+            SOURCE_ROOT + "/scripts/meson.native-file",
+            "--prefix=/usr",
+            "--buildtype=release",
+            "-Dman-pages=disabled",
+            "-Dgdk-pixbuf=disabled",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "kmscube",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "rolling_version": True,
+        "version": "0.0pl" + ROLLING_ID,
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/mesa/kmscube.git",
+        "branch": "master",
+        "commit": "b235bae4c674b6ef4ac15a40b46000876bee9425",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "mesa",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(
+            environ = {
+                "CFLAGS": "-O0 -g -Wall -Wextra -std=c99 -fcommon",
+                "PKG_CONFIG_SYSROOT_DIR": BUILD_ROOT + "/system-root",
+                "PKG_CONFIG_LIBDIR": BUILD_ROOT + "/system-root/usr/lib/pkgconfig:" + BUILD_ROOT + "/system-root/usr/share/pkgconfig",
+            },
+        ),
+    ],
+    build = make_build(quiet = True),
+)

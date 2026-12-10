@@ -1,0 +1,45 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE")
+load("build.xbsl", "make_build")
+
+package(
+    name = "libremines",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Qt based minesweeper",
+        "description": "This package provides a Free/Libre and Open Source Software Qt based Minesweeper game available for GNU/Linux, FreeBSD, Windows and Managarm systems.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "https://github.com/Bollos00/LibreMines",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["games-board"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/Bollos00/LibreMines.git",
+        "tag": "v2.2.1",
+        "version": "2.2.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "qtbase6",
+        "qtmultimedia6",
+        "qtsvg6",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+            "-DCMAKE_INSTALL_PREFIX=/usr",
+            "-DCMAKE_SYSTEM_PROCESSOR=" + ARCH,
+            "-DUSE_QT6=ON",
+            "-Wno-dev",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    build = make_build(),
+)

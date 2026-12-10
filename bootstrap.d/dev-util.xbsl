@@ -1,0 +1,335 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE", "sh")
+load("build.xbsl", "autotools_configure", "make_build")
+
+source(
+    name = "cmake",
+    subdir = "ports",
+    git = "https://gitlab.kitware.com/cmake/cmake.git",
+    tag = "v4.2.1",
+    version = "4.2.1",
+)
+
+source(
+    name = "ninja",
+    subdir = "ports",
+    git = "https://github.com/ninja-build/ninja.git",
+    tag = "v1.13.2",
+    version = "1.13.2",
+)
+
+tool(
+    name = "cross-cmake",
+    architecture = ARCH,
+    from_source = "cmake",
+    revision = 1,
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/bootstrap",
+            "--prefix=" + PREFIX,
+            "--parallel=" + PARALLELISM,
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+tool(
+    name = "host-ninja",
+    architecture = "noarch",
+    from_source = "ninja",
+    tools_required = [
+        "cross-cmake",
+    ],
+    revision = 1,
+    configure = [
+        step([
+            "cmake",
+            "-DCMAKE_INSTALL_PREFIX=" + PREFIX,
+            "-DBUILD_TESTING=OFF",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    compile = [
+        step(["make", "-j" + PARALLELISM]),
+    ],
+    install = [
+        step(["make", "install"]),
+    ],
+)
+
+package(
+    name = "cmake",
+    architecture = ARCH,
+    stability_level = "broken",
+    from_source = "cmake",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "curl",
+        "libarchive",
+        "libexpat",
+        "libuv",
+        "libxml",
+        "openssl",
+        "xz-utils",
+        "zlib",
+        "zstd",
+    ],
+    revision = 1,
+    configure = [
+        step(["sed", "-i", "/\"lib64\"/s/64//", THIS_SOURCE_DIR + "/Modules/GNUInstallDirs.cmake"]),
+        step([
+            THIS_SOURCE_DIR + "/bootstrap",
+            "--prefix=/usr",
+            "--system-libs",
+            "--mandir=/usr/share/man",
+            "--datadir=/usr/share/cmake-3.22",
+            "--no-system-jsoncpp",
+            "--no-system-librhash",
+            "--docdir=/usr/share/doc/cmake-3.22.0",
+            "--parallel=" + PARALLELISM,
+            "--",
+            "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "dejagnu",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "url": "https://ftpmirror.gnu.org/gnu/dejagnu/dejagnu-1.6.3.tar.gz",
+        "format": "tar.gz",
+        "extract_path": "dejagnu-1.6.3",
+        "version": "1.6.3",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "gperf",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "url": "https://ftpmirror.gnu.org/gnu/gperf/gperf-3.1.tar.gz",
+        "extract_path": "gperf-3.1",
+        "format": "tar.gz",
+        "version": "3.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=/usr",
+            "--host=" + ARCH_TRIPLE,
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "itstool",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Translation tool for XML documents that uses gettext files and ITS rules",
+        "description": "This package contains a program for translating XML with PO files using W3C Internationalization Tag Set rules.",
+        "spdx": "GPL-3.0-or-later",
+        "website": "http://itstool.org/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["dev-util"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/itstool/itstool.git",
+        "tag": "2.0.7",
+        "version": "2.0.7",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+        "host-python",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libxml",
+        "python",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure(environ = {"PYTHON": "/usr/bin/python3"}),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "ltrace",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.com/cespedes/ltrace.git",
+        "branch": "main",
+        "commit": "0670fae5e63994357df7f7a2c5b998fec3c6abce",
+        "version": "0.7.3",  # slight lie
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "kernel-headers",
+        "elfutils",
+    ],
+    configure = [
+        autotools_configure(),
+        step("sed -i s/-Werror//g " + THIS_BUILD_DIR + "/Makefile"),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "os-test",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "POSIX operating system test suite",
+        "description": "A set of test suites for POSIX operating systems designed to make it easy to compare differences and to find bugs",
+        "spdx": "ISC",
+        "website": "https://sortix.org/os-test/",
+        "maintainer": "no92 <leo@managarm.org>",
+        "categories": ["dev-util"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.com/sortix/os-test.git",
+        "branch": "main",
+        "commit": "e1272e6a83f55b56af044096a74b46bfc6f991d2",
+        "rolling_version": True,
+        "version": "0.0pl" + ROLLING_ID,
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libiconv",
+        "libintl",
+        "make",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step([
+            "make",
+            "-j" + PARALLELISM,
+            "OS=Managarm",
+            "CC=" + ARCH_TRIPLE + "-gcc",
+            "CC_FOR_BUILD=gcc",
+            "LDFLAGS_FOR_BUILD=",
+            "all",
+        ]),
+        step(sh(
+            """
+            mkdir -p {collect_dir}/opt/os-test/
+            cp -r ./ {collect_dir}/opt/os-test/
+            rm {collect_dir}/opt/os-test/*.xbstrap
+            """,
+            collect_dir = THIS_COLLECT_DIR,
+        )),
+    ],
+)
+
+package(
+    name = "pkg-config",
+    architecture = ARCH,
+    stability_level = "broken",
+    from_source = "pkg-config",
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+    ],
+    configure = [
+        step([
+            THIS_SOURCE_DIR + "/configure",
+            "--prefix=/usr",
+            "--host=" + ARCH_TRIPLE,
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "strace",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/strace/strace.git",
+        "tag": "v5.18",
+        "version": "5.18",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["./bootstrap"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "elfutils",
+        "kernel-headers",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--disable-gcc-Werror",
+            "--with-libiberty",
+            "--enable-mpers=no",
+            "--enable-bundled=no",
+        ]),
+    ],
+    build = make_build(),
+)

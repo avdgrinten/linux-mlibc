@@ -1,0 +1,169 @@
+load("common.xbsl", "ARCH", "PKGCONFIG_FOR_TARGET")
+load("build.xbsl", "autotools_configure", "make_build", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "mesa-demos",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Mesa's OpenGL utility and demo programs",
+        "description": "Mesa's OpenGL utility and demo programs",
+        "spdx": "LGPL-2.0-only",
+        "website": "https://gitlab.freedesktop.org/mesa/demos",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["x11-apps"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/mesa/demos.git",
+        "tag": "mesa-demos-9.0.0",
+        "version": "9.0.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+        "wayland-scanner",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "dbus",
+        "freeglut",
+        "freetype",
+        "glew",
+        "glu",
+        "libdrm",
+        "libx11",
+        "libxext",
+        "libxkbcommon",
+        "mesa",
+        "wayland",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--libdir=lib",
+            "--buildtype=debugoptimized",
+            "-Dwith-system-data-files=true",
+            "-Dosmesa=disabled",
+            "-Dwayland=disabled",  # No GTK-3 yet, libdecor needs that
+        ], isolate_network = False, environ = {"PKG_CONFIG_LIBDIR": BUILD_ROOT + "/tools/wayland-scanner/lib/x86_64-linux-gnu/pkgconfig:" + BUILD_ROOT + "/system-root/usr/lib/pkgconfig:" + BUILD_ROOT + "/system-root/usr/share/pkgconfig"}),
+    ],
+    build = ninja_build(),
+)
+
+package(
+    name = "xdpyinfo",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/xorg/app/xdpyinfo.git",
+        "tag": "xdpyinfo-1.3.2",
+        "version": "1.3.2",
+        "tools_required": [
+            "cross-toolchain",
+            "host-xorg-macros",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "libxcb",
+        "libxext",
+        "libxi",
+        "libxrender",
+        "libxtst",
+        "libxxf86vm",
+        "xcb-proto",
+        "xorg-proto",
+        "xorg-util-macros",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "xdriinfo",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/xorg/app/xdriinfo.git",
+        "tag": "xdriinfo-1.0.6",
+        "version": "1.0.6",
+        "tools_required": [
+            "cross-toolchain",
+            "host-xorg-macros",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "mesa",
+        "xorg-util-macros",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "xkbcomp",
+    architecture = ARCH,
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.freedesktop.org/xorg/app/xkbcomp.git",
+        "tag": "xkbcomp-1.5.0",
+        "version": "1.5.0",
+        "tools_required": [
+            "cross-gcc",
+            "cross-libtool",
+            "cross-pkg-config",
+            "cross-autoconf-v2.71",
+            "cross-automake-v1.16",
+            "host-xorg-macros",
+        ],
+        "regenerate": [
+            step(["./autogen.sh"], environ = {"NOCONFIGURE": "yes"}),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libx11",
+        "libxkbfile",
+        "xorg-util-macros",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--sysconfdir=/etc",
+            "--localstatedir=/var",
+        ]),
+    ],
+    build = make_build(),
+)

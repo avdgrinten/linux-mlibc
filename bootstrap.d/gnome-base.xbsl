@@ -1,0 +1,48 @@
+load("common.xbsl", "ARCH", "PKGCONFIG_FOR_TARGET", "sh")
+load("build.xbsl", "meson_cross_setup", "ninja_build")
+
+package(
+    name = "gsettings-desktop-schemas",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Collection of GSettings schemas for GNOME desktop",
+        "description": "This package contains a collection of GSettings schemas for settings shared by various components of a GNOME Desktop.",
+        "spdx": "LGPL-2.1-or-later",
+        "website": "https://gitlab.gnome.org/GNOME/gsettings-desktop-schemas",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["gnome-base"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://gitlab.gnome.org/GNOME/gsettings-desktop-schemas.git",
+        "tag": "48.0",
+        "version": "48.0",
+    },
+    tools_required = [
+        "cross-toolchain",
+        # "host-gobject-introspection",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "glib",
+    ],
+    revision = 1,
+    configure = [
+        step(sh(
+            """
+            sed -i -r 's:"(/system):"/org/gnome\\1:g' {source_dir}/schemas/*.in
+            """,
+            source_dir = THIS_SOURCE_DIR,
+        )),
+        meson_cross_setup([
+            "-Dintrospection=false",
+        ]),
+    ],
+    build = ninja_build(),
+    scripts = scripts(
+        post_install = [
+            script_step("glib-compile-schemas /usr/share/glib-2.0/schemas"),
+        ],
+    ),
+)

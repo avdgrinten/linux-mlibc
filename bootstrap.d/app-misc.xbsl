@@ -1,0 +1,122 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE")
+load("build.xbsl", "autotools_configure", "make_build")
+
+package(
+    name = "ca-certificates",
+    labels = ["aarch64", "riscv64"],
+    architecture = "noarch",
+    metadata = {
+        "summary": "Common CA certificates PEM files",
+        "description": "This package provides the standard set of Certificate Authorities as chosen by Mozilla in their NSS project  It also includes a script to (re)generate the certificate files.",
+        "spdx": "MPL-2.0",
+        "website": "https://packages.debian.org/sid/ca-certificates",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-misc"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/djlucas/make-ca.git",
+        # This is version 1.16.1
+        "branch": "master",
+        "commit": "c52f1373f5d91d8d7078fe129ac28664d3bbd941",
+        # While unusual, version will be the date of the last bump + the NSS version used.
+        # If needed, we can always fetch a set NSS commit past the last release to fix critical bugs.
+        "version": "20260312.3.121",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "openssl",
+        "p11-kit",
+    ],
+    sources_required = [
+        "nss",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+        step(["cp", THIS_SOURCE_DIR + "/../nss/lib/ckfw/builtins/certdata.txt", THIS_SOURCE_DIR]),
+    ],
+    build = [
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}),
+        # Run it, -f forces it, -C points to our certdata.txt -D sets the destination.
+        step([THIS_BUILD_DIR + "/make-ca", "-f", "-C", THIS_SOURCE_DIR + "/certdata.txt", "-D", THIS_COLLECT_DIR]),
+        # BLFS installs this directory for any local certificates a system administrator may have.
+        step(["install", "-dm755", THIS_COLLECT_DIR + "/etc/ssl/local"]),
+        # Fix a small permission issue during installation
+        step(["chmod", "0755", THIS_COLLECT_DIR + "/etc/ssl/certs/."]),
+        step([SOURCE_ROOT + "/scripts/keep-empty-directories.py", THIS_COLLECT_DIR]),
+    ],
+)
+
+package(
+    name = "cmatrix",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/abishekvashok/cmatrix.git",
+        "tag": "v2.0",
+        "version": "2.0",
+        "tools_required": [
+            "cross-toolchain",
+        ],
+        "regenerate": [
+            step(["autoreconf", "-fvi"]),
+        ],
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "ncurses",
+    ],
+    revision = 1,
+    configure = [
+        autotools_configure([
+            "--without-fonts",
+        ]),
+    ],
+    build = make_build(),
+)
+
+package(
+    name = "sl",
+    architecture = ARCH,
+    stability_level = "broken",
+    metadata = {
+        "summary": "Never type 'ls' wrong again!",
+        "description": "This package provides a fun way to correct the all too common typo of 'sl' when 'ls' was meant.",
+        "spdx": "Toyoda",
+        "website": "https://github.com/mtoyoda/sl/",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-misc"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/mtoyoda/sl.git",
+        "branch": "master",
+        "commit": "923e7d7ebc5c1f009755bdeb789ac25658ccce03",
+        "version": "5.03",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "ncurses",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "CC=" + ARCH_TRIPLE + "-gcc", "-j" + PARALLELISM]),
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/usr/bin"]),
+        step(["mkdir", "-p", THIS_COLLECT_DIR + "/usr/share/man/man1"]),
+        step(["cp", THIS_BUILD_DIR + "/sl", THIS_COLLECT_DIR + "/usr/bin"]),
+        step(["cp", THIS_BUILD_DIR + "/sl.1", THIS_COLLECT_DIR + "/usr/share/man/man1"]),
+    ],
+)

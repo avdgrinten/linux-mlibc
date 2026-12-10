@@ -1,0 +1,130 @@
+load("common.xbsl", "ARCH", "PKGCONFIG_FOR_TARGET", "sh")
+load("build.xbsl", "cmake_cross", "meson_cross_setup", "ninja_build")
+
+source(
+    name = "qca",
+    subdir = "ports",
+    git = "https://github.com/KDE/qca.git",
+    tag = "v2.3.10",
+    version = "2.3.10",
+)
+
+tool(
+    name = "host-qca",
+    architecture = "noarch",
+    from_source = "qca",
+    tools_required = [
+        "cross-cmake",
+        "cross-qt6",
+        "host-ninja",
+    ],
+    configure = [
+        step([
+            "cmake",
+            "-GNinja",
+            "-DCMAKE_INSTALL_PREFIX=" + PREFIX + "/usr",
+            "-DBUILD_WITH_QT6=ON",
+            "-DQCA_FEATURE_INSTALL_DIR=" + PREFIX + "/usr/lib/qt6/mkspecs/features",
+            "-DQCA_PLUGINS_INSTALL_DIR=" + PREFIX + "/usr/lib/qt6/plugins",
+            "-DUSE_RELATIVE_PATHS=ON",
+            "-DBUILD_TESTS=OFF",
+            THIS_SOURCE_DIR,
+        ]),
+    ],
+    compile = [
+        step(["ninja"]),
+    ],
+    install = [
+        step(["ninja", "install"]),
+    ],
+)
+
+package(
+    name = "p11-kit",
+    labels = ["aarch64"],
+    architecture = ARCH,
+    metadata = {
+        "summary": "A standard configuration setup for installing PKCS#11",
+        "description": "This package provides a way to load and enumerate PKCS #11 (a Cryptographic Token Interface Standard) modules.",
+        "spdx": "MIT",
+        "website": "https://p11-glue.github.io/p11-glue/p11-kit.html",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-crypt"],
+    },
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/p11-glue/p11-kit.git",
+        "tag": "0.26.1",
+        "version": "0.26.1",
+    },
+    tools_required = [
+        "cross-toolchain",
+        PKGCONFIG_FOR_TARGET,
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libffi",
+        "libtasn",
+        "systemd",
+    ],
+    revision = 1,
+    configure = [
+        meson_cross_setup([
+            "--buildtype=debugoptimized",
+            "--wrap-mode=nofallback",
+            "--sysconfdir=/etc",
+            "-Dtrust_paths=/etc/pki/anchors",
+            "-Dsystemd=enabled",
+        ], isolate_network = False),
+    ],
+    build = ninja_build() + [
+        step(["ln", "-sfv", "/usr/libexec/p11-kit/trust-extract-compat", THIS_COLLECT_DIR + "/usr/bin/update-ca-certificates"]),
+    ],
+)
+
+package(
+    name = "qca",
+    architecture = ARCH,
+    metadata = {
+        "summary": "Qt Cryptographic Architecture (QCA)",
+        "description": "This package provides the Qt Cryptographic Architecture (QCA).",
+        "spdx": "LGPL-2.1-only",
+        "website": "https://userbase.kde.org/QCA",
+        "maintainer": "Dennis Bonke <dennis@managarm.org>",
+        "categories": ["app-crypt"],
+    },
+    from_source = "qca",
+    tools_required = [
+        "cross-toolchain",
+        "cross-cmake",
+        "cross-qt6",
+        "host-ecm",
+    ],
+    pkgs_required = [
+        "mlibc",
+        "libgcrypt",
+        "nss",
+        "openssl",
+        "qt5compat",
+        "qtbase6",
+    ],
+    revision = 1,
+    configure = [
+        cmake_cross([
+            "-DCMAKE_BUILD_TYPE=Debug",
+            "-DBUILD_WITH_QT6=ON",
+            "-DQCA_FEATURE_INSTALL_DIR=/usr/lib/qt6/mkspecs/features",
+            "-DQCA_PLUGINS_INSTALL_DIR=/usr/lib/qt6/plugins",
+            "-DUSE_RELATIVE_PATHS=ON",
+            "-DBUILD_TESTS=OFF",
+        ]),
+    ],
+    build = ninja_build() + [
+        step(sh(
+            """
+            sed -i '/INTERFACE_INCLUDE_DIRECTORIES/s|"/usr|"${{CMAKE_SYSROOT}}/usr|g' {collect_dir}/usr/lib/cmake/Qca-qt6/Qca-qt6Targets.cmake
+            """,
+            collect_dir = THIS_COLLECT_DIR,
+        )),
+    ],
+)

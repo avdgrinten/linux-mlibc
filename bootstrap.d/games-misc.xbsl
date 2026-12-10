@@ -1,0 +1,30 @@
+load("common.xbsl", "ARCH", "ARCH_TRIPLE")
+
+package(
+    name = "nyancat",
+    architecture = ARCH,
+    stability_level = "broken",
+    source = {
+        "subdir": "ports",
+        "git": "https://github.com/klange/nyancat.git",
+        "tag": "1.5.2",
+        "version": "1.5.2",
+    },
+    tools_required = [
+        "cross-toolchain",
+    ],
+    pkgs_required = [
+        "mlibc",
+    ],
+    revision = 1,
+    configure = [
+        step(["cp", "-r", THIS_SOURCE_DIR + "/.", THIS_BUILD_DIR]),
+    ],
+    build = [
+        step(["make", "-j" + PARALLELISM], environ = {"CC": ARCH_TRIPLE + "-gcc"}),
+        step(["mkdir", "-pv", THIS_COLLECT_DIR + "/usr/bin"]),
+        step(["mkdir", "-pv", THIS_COLLECT_DIR + "/usr/share/man/man1"]),
+        step(["cp", "-v", THIS_BUILD_DIR + "/src/nyancat", THIS_COLLECT_DIR + "/usr/bin"]),
+        step(["cp", "-v", THIS_BUILD_DIR + "/nyancat.1", THIS_COLLECT_DIR + "/usr/share/man/man1"]),
+    ],
+)
