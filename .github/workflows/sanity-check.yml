@@ -14,7 +14,8 @@ jobs:
             run: |
                 sudo apt-get install jq
                 sudo pip3 install setuptools
-                sudo pip3 install xbstrap y4
+                sudo pip3 install y4 git+https://github.com/avdgrinten/xbstrap.git@xbsl
+                cargo install --locked --git https://github.com/avdgrinten/xbsl.git --branch staging xbsl
           - name: Prepare directories
             run: |
                 mkdir src/
