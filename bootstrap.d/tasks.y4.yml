@@ -32,6 +32,12 @@ tasks:
       - chroot
     containerless: true
 
+  - name: unshare
+    args:
+      - '@SOURCE_ROOT@/scripts/unshare-chroot.sh'
+      - '@BUILD_ROOT@'
+    containerless: true
+
   - name: mount-image
     args:
       - sudo
