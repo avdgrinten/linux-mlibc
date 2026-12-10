@@ -1,0 +1,69 @@
+load("common.xbsl", "ARCH_TRIPLE")
+
+def autotools_configure(args = [], **kwargs):
+    """Cross-configure an autotools package for /usr."""
+    return step([
+        THIS_SOURCE_DIR + "/configure",
+        "--host=" + ARCH_TRIPLE,
+        "--prefix=/usr",
+    ] + args, **kwargs)
+
+def meson_cross_setup(args = [], **kwargs):
+    """meson setup against the cross file of the target triple, for /usr."""
+    return step([
+        "meson",
+        "setup",
+        "--cross-file",
+        SOURCE_ROOT + "/scripts/meson-" + ARCH_TRIPLE + ".cross-file",
+        "--prefix=/usr",
+    ] + args + [THIS_SOURCE_DIR], **kwargs)
+
+def cmake_cross(args = [], **kwargs):
+    """CMake (Ninja generator) against the toolchain file of the target triple, for /usr."""
+    return step([
+        "cmake",
+        "-GNinja",
+        "-DCMAKE_INSTALL_PREFIX=/usr",
+        "-DCMAKE_TOOLCHAIN_FILE=" + SOURCE_ROOT + "/scripts/CMakeToolchain-" + ARCH_TRIPLE + ".txt",
+    ] + args + [THIS_SOURCE_DIR], **kwargs)
+
+def cmake_host(args = [], **kwargs):
+    """CMake (Ninja generator) for a host tool installed to @PREFIX@."""
+    return step([
+        "cmake",
+        "-GNinja",
+        "-DCMAKE_INSTALL_PREFIX=" + PREFIX,
+    ] + args + [THIS_SOURCE_DIR], **kwargs)
+
+def ninja_build(quiet = None):
+    """The `build` steps of a Ninja-based package."""
+    return [
+        step(["ninja"]),
+        step(["ninja", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}, quiet = quiet),
+    ]
+
+def make_build(quiet = None):
+    """The `build` steps of a make-based package."""
+    return [
+        step(["make", "-j" + PARALLELISM]),
+        step(["make", "install"], environ = {"DESTDIR": THIS_COLLECT_DIR}, quiet = quiet),
+    ]
+
+# The flags that were the ecm.class block of the YAML recipes.
+ECM_FLAGS = [
+    "-DQT_MAJOR_VERSION=6",
+    "-DBUILD_TESTING=OFF",
+    "-DBUILD_QCH=FALSE",
+    "-DKDE_INSTALL_USE_QT_SYS_PATHS=ON",
+]
+
+ECM_FLAGS_TARGET = ECM_FLAGS + [
+    "-DKDE_INSTALL_QMLDIR=/usr/lib/qt6/qml",
+    "-DKDE_INSTALL_PLUGINDIR=/usr/lib/qt6/plugins",
+    "-DKDE_INSTALL_QTPLUGINDIR=/usr/lib/qt6/plugins",
+]
+
+ECM_FLAGS_HOST = ECM_FLAGS + [
+    "-DKDE_INSTALL_QMLDIR=" + PREFIX + "/lib/qt6/qml",
+    "-DKDE_INSTALL_LIBEXECDIR_KF=" + PREFIX + "/libexec",
+]

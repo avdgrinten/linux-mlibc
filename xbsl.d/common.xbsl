@@ -1,0 +1,22 @@
+load("xbsl/util.xbsl", "dedent")
+
+ARCH = option_subst("arch")
+ARCH_TRIPLE = option_subst("arch-triple")
+
+PKGCONFIG_FOR_TARGET = virtual_tool("pkgconfig-for-target", triple = ARCH_TRIPLE)
+PKGCONFIG_FOR_HOST = virtual_tool("pkgconfig-for-host", program_name = "host-pkg-config")
+
+def arch_dep(arches, items):
+    """The list `items` if the target architecture is one of `arches`, else []."""
+    return items if get_option("arch") in arches else []
+
+def sh(text, **values):
+    """A shell script written as an indented triple-quoted string.
+
+    Produces exactly what a YAML `|` block scalar would.
+    Without keyword arguments the text is returned as a plain string;
+    with them it is a fmt() template (so `{` and `}` must be doubled)."""
+    text = dedent(text).lstrip("\n")
+    if values:
+        return fmt(text, **values)
+    return text
